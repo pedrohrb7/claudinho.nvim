@@ -678,7 +678,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `docs/features/status-interativo/plan.md`, `docs/features/status-interativo/spec.md`, `docs/features/README.md`, `VERSION`, `CHANGELOG.md`
 - **Depends on:** Task 15
 - **Done when:** o trabalho da feature está commitado no `main` com autorização do usuário; plano e spec em `Implemented` e o Index atualizado, também commitados; `mise run release minor --dry-run` mostra `0.3.0`; `mise run release minor` gravou `0.3.0`, fez o commit `chore(release): 0.3.0` e criou a tag local `v0.3.0`; o push fica com o usuário
-- **Status:** pending
+- **Status:** done
 
 ## Verification
 

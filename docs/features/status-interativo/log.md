@@ -287,3 +287,7 @@ Mode: no `--step` (pause only on blockers, scope requests, user tasks and questi
 - **Integration on 0.12.0:** last run after the review fixes, not re-run after Tasks 12a and 12b, by the user's choice (on-demand suite).
 - **Backlog:** the feature added no backlog entry. The two entries of 2026-11-21 came from the user's reports (`claude-window-not-outermost-with-sidebar`, fixed in `1529795`, and `user-statusline-never-runs`, to fix after the 0.3.0 release).
 - **Status:** plan and spec set to Implemented, Index updated. Next: Task 16 (release 0.3.0).
+
+### Task 16 - Fechamento: release 0.3.0 (done)
+
+- **Git (user authorization, 2026-11-22):** `604962e docs: close the status-interativo feature` on `develop`; `main` fast-forwarded to `develop`; `mise run release minor --dry-run` showed `0.3.0`; `mise run release minor` wrote `VERSION` 0.3.0, turned Unreleased into `## [0.3.0] - 2026-11-22`, committed `f552880 chore(release): 0.3.0` and created the annotated tag `v0.3.0`. Not pushed: the user runs `git push origin main v0.3.0`.
