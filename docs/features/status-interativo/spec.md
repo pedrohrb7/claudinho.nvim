@@ -1,7 +1,7 @@
 # Status interativo: statusline clicável, modo ao vivo, comandos de esforço e modo e limites de uso - spec técnica
 
 - **Date:** 2026-11-19
-- **Status:** In progress
+- **Status:** Implemented
 - **Plan:** [plan.md](plan.md)
 - **Implementation log:** [log.md](log.md)
 - **Decisões do usuário (2026-11-19):** na janela estreita, os itens de uso saem um de cada vez, o `7d` primeiro (antiga pergunta 2). As sugestões de prompt do Claude ficam ligadas por padrão, como no claudecode.nvim, e uma opção nova do plugin, `terminal.prompt_suggestions`, as desliga (antiga pergunta 1, seção 8). Com elas ligadas, a guarda nunca pode tomar o texto cinza por texto digitado nem mandar teclas por cima de texto real: a medição dos sinais possíveis (F17 a F19) mostrou que nenhum separa os dois em todos os casos, e o usuário decidiu que todo texto visível depois de `❯` conta como digitado, sem exceção para o exemplo `Try "..."` do início ([Open questions](#open-questions)).
@@ -670,7 +670,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** nenhum arquivo do repo (resultados no `log.md`)
 - **Depends on:** Task 12a, Task 12b, Task 13, Task 14
 - **Done when:** `all` verde; `integration` verde no 0.12.3 e no 0.12.0 (`on-demand`), com o plenary no SHA do CI; o log tem a tabela antes/depois (testes, cobertura total e por arquivo) explicando cada diferença, e o tempo de `tui_screen.parse` sobre a maior fixture (alvo: menos de 1 ms); o usuário fez o roteiro manual e o resultado de cada passo está no log, com `claude --version`; `git status docs/backlog` sem entrada nova
-- **Status:** pending
+- **Status:** done
 
 ### Task 16 - Fechamento: release 0.3.0
 

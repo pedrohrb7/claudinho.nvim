@@ -178,7 +178,7 @@ Mode: no `--step` (pause only on blockers, scope requests, user tasks and questi
 - **Decisions:** the README lists the four replies of `tui_keys.REPLIES` (busy, text, text with suggestions, vim); the Task 13 Done when says three, written before the vim reply existed. The TUI stub env vars (`CLAUDINHO_TUI_*`) are test-only and stay out of the README.
 - **Criteria commands (spec Verification):** no file writes in `tui_screen.lua`, `tui_keys.lua`, `usage.lua`; the only sends are `SHIFT_TAB`, `/effort` and `/model <value>` in `tui_keys.lua`; no em dash in the docs or the feature files. One em dash exists in `tests/unit/send_complete_event_spec.lua:7`, from commit `ecad272` (before this feature): out of scope, for the backlog.
 
-### Task 15 - Verificação final e medição (in progress: manual script pending)
+### Task 15 - Verificação final e medição (done)
 
 - **Gate (test-runner, full, parent Claude Code env vars stripped):**
 
@@ -280,3 +280,10 @@ Mode: no `--step` (pause only on blockers, scope requests, user tasks and questi
   - Coverage total 91.20%. Per file (%): `sources/tui_screen` 98.21, `tui_keys` 100, `init` 94.42, `ui/status` 99.56, `ui/window` 44.84 (integration-covered), `config` 99.02, `diff` 99.67, `usage` 96.67.
   - `tui_screen.parse` on the largest fixture: 0.0216 ms mean.
 - **Backlog, not part of this feature:** on 2026-11-21 the user reported, in `bug.md`, that the user's own `statusLine` never runs in the plugin's tabs, because the `--settings` relay overrides it (base-ui, 0.2.0). It is registered as `docs/backlog/bugs/2026-11-21-user-statusline-never-runs.md`, with the accepted fix: the relay chains the original `statusLine`. The user decided to fix it after the 0.3.0 release. The conky side is the user's, outside this repo.
+
+### Task 15 - Closing (done)
+
+- **Manual script (user, 2026-11-22, Claude Code 2.1.330):** after Tasks 12a and 12b, the user ran the manual script again from step 1 (14 steps of the Verification section, with `laststatus=3`), plus the open checks of the Task 12b review (a long `/model` write with a typed line, a multi-line input in a low `bottom` layout, `[Image #N]` with Ctrl-Y), and reported all of them OK, plugin working, with no per-step notes.
+- **Integration on 0.12.0:** last run after the review fixes, not re-run after Tasks 12a and 12b, by the user's choice (on-demand suite).
+- **Backlog:** the feature added no backlog entry. The two entries of 2026-11-21 came from the user's reports (`claude-window-not-outermost-with-sidebar`, fixed in `1529795`, and `user-statusline-never-runs`, to fix after the 0.3.0 release).
+- **Status:** plan and spec set to Implemented, Index updated. Next: Task 16 (release 0.3.0).

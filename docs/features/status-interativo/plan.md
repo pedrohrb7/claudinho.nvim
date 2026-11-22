@@ -1,7 +1,7 @@
 # Status interativo: statusline clicável, modo ao vivo, comandos de esforço e modo e limites de uso
 
 - **Date:** 2026-11-18
-- **Status:** Approved
+- **Status:** Implemented
 - **Spec:** [spec.md](spec.md) <!-- quando existir -->
 - **Revisão 2026-11-18:** o usuário decidiu as três perguntas abertas: clique que não pode enviar não envia e responde (regra 11); a mesma guarda vale para o `/model` do `select-model` (regra 15, com [adendo na base-ui](../base-ui/plan.md#addendum-2026-11-18-guarda-no-select-model-e-subcomandos-novos)); entram os subcomandos `select-effort` e `mode-next` (regras 23 a 28).
 - **Revisão 2026-11-18 (2):** decisão do usuário: uma linha de modo com rótulo desconhecido mostra o rótulo como veio, em vez de manter o último modo; sem linha de modo e com o campo de prompt não reconhecido, o último modo continua (regras 30 a 33).
