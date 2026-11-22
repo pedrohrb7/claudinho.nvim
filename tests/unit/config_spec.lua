@@ -286,6 +286,7 @@ describe("Configuration", function()
       expect(c.window.float.width).to_be(0.80)
       expect(c.window.float.height).to_be(0.80)
       expect(c.window.tab_title_max).to_be(24)
+      expect(c.window.keep_outermost).to_be_true()
       expect(c.keymaps.preset).to_be_false()
       expect(c.notify).to_be_false()
       expect(#notes).to_be(0)
@@ -393,6 +394,33 @@ describe("Configuration", function()
         end)
       end
     end
+
+    it("accepts window.keep_outermost = false", function()
+      local c = config.apply({ window = { keep_outermost = false } })
+      expect(c.window.keep_outermost).to_be_false()
+      expect(#notes).to_be(0)
+    end)
+
+    for _, bad in ipairs({ "no", 1 }) do
+      it("falls back to true on window.keep_outermost = " .. tostring(bad) .. ", with the exact error", function()
+        local c = config.apply({ window = { keep_outermost = bad } })
+        expect(c.window.keep_outermost).to_be_true()
+        expect(#notes).to_be(1)
+        local shown = type(bad) == "string" and '"' .. bad .. '"' or tostring(bad)
+        expect(notes[1].msg).to_be("[Claudinho] window.keep_outermost = " .. shown .. " is not valid; using true.")
+        expect(notes[1].level).to_be(vim.log.levels.ERROR)
+      end)
+    end
+
+    it("falls back to true on a table window.keep_outermost, with the error", function()
+      local bad = {}
+      local c = config.apply({ window = { keep_outermost = bad } })
+      expect(c.window.keep_outermost).to_be_true()
+      expect(#notes).to_be(1)
+      expect(notes[1].msg).to_be(
+        "[Claudinho] window.keep_outermost = " .. tostring(bad) .. " is not valid; using true."
+      )
+    end)
 
     it("replaces a window.left that is not a table, with the exact error", function()
       local c = config.apply({ window = { left = "x" } })

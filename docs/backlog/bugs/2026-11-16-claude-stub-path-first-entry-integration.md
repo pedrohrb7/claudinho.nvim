@@ -1,6 +1,6 @@
 # Teste de integração claude_stub "is the first PATH entry" falha no runner completo
 
-- **Status:** Open
+- **Status:** Fixed (2026-11-21)
 - **Reported:** 2026-11-16
 - **Severity:** medium
 - **Environment:** local (Neovim 0.12.3, mise 2026.10.17 em `/usr/bin/mise`)
@@ -38,10 +38,14 @@ Falha no runner completo (3 de 3); passa isolado (4 de 4). Não é causado por m
 
 ## Root cause
 
-Provável, ainda não confirmada por uma correção: `tests/minimal_init.lua` monta o diretório do stub a partir de um caminho que mantém o prefixo com link simbólico ou alternativo (por exemplo, derivado do cwd ou de `$PWD`, aqui `/home/phrb/...`), enquanto o spec o calcula a partir do caminho resolvido do fonte (`/mnt/data/...`). A comparação de strings falha mesmo sendo o mesmo diretório. Isso explica por que o teste passa ao rodar o arquivo direto pelo caminho `/mnt/data` e falha no runner completo, que roda a partir do caminho `/home/phrb`.
-
-Direção de correção sugerida: comparar caminhos resolvidos nos dois lados (`vim.fn.resolve` ou `vim.uv.fs_realpath`), ou montar os dois a partir da mesma origem.
+`tests/minimal_init.lua` montava `stub_dir` a partir do próprio caminho de origem. Carregado por VIMINIT e dofile, esse caminho vinha de `$PWD` em `scripts/run_integration_tests_individually.sh`, que mantém a grafia do link simbólico (`/home/phrb/...`). A guarda de PATH comparava strings, então o diretório do stub era prependido duas vezes, em duas grafias. Além disso, `tests/integration/claude_stub_spec.lua` comparava o próprio caminho sem resolvê-lo.
 
 ## Fix
 
-Não corrigido.
+Corrigido em 2026-11-21 (alterações ainda sem commit, sobre d40ef78). `tests/minimal_init.lua` e `claude_stub_spec.lua` resolvem o caminho com `vim.uv.fs_realpath` (`vim.fn.resolve` como fallback): o PATH tem uma única entrada e a asserção compara formas canônicas.
+
+Arquivos alterados: `tests/minimal_init.lua`, `tests/integration/claude_stub_spec.lua`.
+
+Teste de regressão: o próprio `tests/integration/claude_stub_spec.lua:14`, que agora passa pelas duas grafias, com caminho relativo ou absoluto.
+
+Gate: integração no 0.12.3 com 707 ok e 0 falhas, a partir de `/mnt/data/workspaces/claudinho.nvim` e do link `/home/user/workspaces/claudinho.nvim`.

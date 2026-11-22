@@ -1,6 +1,6 @@
 # Teste session_spec depende do ambiente de quem o executa (CLAUDINHO_PORT herdado)
 
-- **Status:** Open
+- **Status:** Fixed (2026-11-21)
 - **Reported:** 2026-11-17
 - **Severity:** medium
 - **Environment:** local (Neovim 0.12.3), shell com `CLAUDINHO_PORT=36464` herdado
@@ -30,8 +30,14 @@ A asserção `assert.is_nil(vim.env.CLAUDINHO_PORT)` falha porque o valor é her
 
 ## Root cause
 
-Provável: o runner não limpa as variáveis `CLAUDINHO_*` e `CLAUDE_CODE_SSE_PORT` do ambiente, e o spec assume que `vim.env.CLAUDINHO_PORT` começa vazio. Direção: o runner faz `unset` delas, ou o spec limpa/restaura as variáveis em `before_each`/`after_each`.
+`tests/integration/session_spec.lua:84-85` afirmava `is_nil` no `vim.env.CLAUDINHO_PORT` e no `vim.env.CLAUDINHO_TOKEN` reais, que um shell pai do Claude Code exporta.
 
 ## Fix
 
-Não corrigido.
+Corrigido em 2026-11-21 (alterações ainda sem commit, sobre d40ef78). O `before_each` salva e limpa `CLAUDINHO_PORT`, `CLAUDINHO_TOKEN`, `CLAUDE_CODE_SSE_PORT` e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION`, e o `after_each` os restaura, o mesmo padrão de `criteria_isolation_spec.lua`. As asserções não mudaram.
+
+Arquivo alterado: `tests/integration/session_spec.lua`.
+
+Teste de regressão: o caso existente, que passa com e sem as variáveis exportadas.
+
+Gate: integração no 0.12.3 com 707 ok e 0 falhas, sem remover as variáveis de ambiente do Claude Code.

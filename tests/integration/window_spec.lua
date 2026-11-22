@@ -837,6 +837,233 @@ describe("window", function()
     end)
   end)
 
+  describe("the edge of the right layout", function()
+    local saved_columns
+
+    before_each(function()
+      saved_columns = vim.o.columns
+      vim.o.columns, vim.o.lines = 200, 50
+    end)
+
+    after_each(function()
+      vim.o.columns = saved_columns
+    end)
+
+    local function open_claude(name)
+      layout = name or "right"
+      setup_plugin()
+      local editor = vim.api.nvim_get_current_win()
+      assert(sessions.new())
+      pause(100) -- the check that follows the window's own creation runs here
+      return assert(window.win()), editor
+    end
+
+    local function col(win)
+      return vim.api.nvim_win_get_position(win)[2]
+    end
+
+    local function sidebar(command)
+      vim.cmd(command)
+      local win = vim.api.nvim_get_current_win()
+      vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(false, true))
+      return win
+    end
+
+    local function assert_stays(claude, width, before_wins)
+      assert.equals(vim.o.columns, col(claude) + vim.api.nvim_win_get_width(claude))
+      assert.equals(width, vim.api.nvim_win_get_width(claude))
+      for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if not before_wins[w] then
+          assert.is_true(vim.api.nvim_win_get_width(w) > 1, "the new window is not a sliver")
+        end
+      end
+    end
+
+    local function grid_set()
+      local set = {}
+      for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        set[w] = true
+      end
+      return set
+    end
+
+    for _, command in ipairs({ "split", "help help" }) do
+      it((":%s from the Claude window leaves Claude in its column and makes no sliver"):format(command), function()
+        local claude = open_claude()
+        vim.api.nvim_set_current_win(claude)
+        local width, before = vim.api.nvim_win_get_width(claude), grid_set()
+
+        vim.cmd(command)
+        pause(300)
+
+        assert_stays(claude, width, before)
+      end)
+    end
+
+    it("does not undo a move of the user when a float opens", function()
+      local claude = open_claude()
+      vim.api.nvim_set_current_win(claude)
+      vim.cmd("wincmd H")
+      assert.equals(0, col(claude), vim.inspect(vim.fn.winlayout()) .. vim.o.columns)
+
+      vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), false, {
+        relative = "editor",
+        row = 2,
+        col = 2,
+        width = 10,
+        height = 3,
+      })
+      pause(300)
+
+      assert.equals(0, col(claude))
+    end)
+
+    it("gives back the focus and the terminal mode when the check runs in the Claude window", function()
+      local claude = open_claude()
+      vim.api.nvim_set_current_win(claude)
+      -- A headless job does not reach terminal mode, so the first read of the mode says "t" and the next ones "nt".
+      local real_mode, reads = window._mode, 0
+      window._mode = function()
+        reads = reads + 1
+        return reads == 1 and "t" or real_mode()
+      end
+      local before = startinserts
+
+      local tree =
+        vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), false, { split = "right", win = -1, width = 30 })
+      pause(300)
+      window._mode = real_mode
+
+      assert.equals(claude, vim.api.nvim_get_current_win())
+      assert.equals(before + 1, startinserts)
+      assert.is_true(col(tree) < col(claude))
+      assert.equals(vim.o.columns, col(claude) + vim.api.nvim_win_get_width(claude))
+    end)
+
+    it("leaves the mode, the focus and the cursor of the editor alone when a sidebar opens without focus", function()
+      local claude, editor = open_claude()
+      vim.cmd("stopinsert")
+      vim.api.nvim_set_current_win(editor)
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "one two", "three" })
+      vim.api.nvim_win_set_cursor(editor, { 2, 3 })
+      vim.cmd("startinsert")
+      vim.wait(200, function()
+        return vim.api.nvim_get_mode().mode == "i"
+      end, 10)
+      local cursor = vim.api.nvim_win_get_cursor(editor)
+      local mode_before, asks = vim.api.nvim_get_mode().mode, startinserts
+
+      local tree =
+        vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), false, { split = "right", win = -1, width = 30 })
+      pause(300)
+
+      assert.is_true(col(tree) < col(claude))
+      assert.equals(editor, vim.api.nvim_get_current_win())
+      assert.equals(mode_before, vim.api.nvim_get_mode().mode)
+      assert.equals(asks, startinserts)
+      assert.same(cursor, vim.api.nvim_win_get_cursor(editor))
+    end)
+
+    ---Applies a window option to the config the window reads, as a second setup() would.
+    local function set_keep_outermost(value)
+      package.loaded["claudinho"].state.config.window.keep_outermost = value
+    end
+
+    it("keep_outermost = false leaves the sidebar between Claude and the edge: editor, claude, sidebar", function()
+      layout = "right"
+      setup_plugin()
+      set_keep_outermost(false)
+      local editor = vim.api.nvim_get_current_win()
+      assert(sessions.new())
+      local claude = assert(window.win())
+      pause(100)
+      vim.api.nvim_set_current_win(editor)
+
+      local tree = sidebar("botright 30vsplit")
+      pause(300)
+
+      assert.is_true(col(editor) < col(claude) and col(claude) < col(tree))
+    end)
+
+    it("turning keep_outermost off after the setup takes effect on the next sidebar", function()
+      local claude, editor = open_claude()
+      vim.api.nvim_set_current_win(editor)
+      local first = sidebar("botright 30vsplit")
+      pause(300)
+      assert.is_true(col(first) < col(claude))
+
+      set_keep_outermost(false)
+      vim.api.nvim_set_current_win(editor)
+      local second = sidebar("botright 25vsplit")
+      pause(300)
+
+      assert.is_true(col(claude) < col(second), "the second sidebar stays outside Claude")
+    end)
+
+    local function widths_of(wins)
+      local t = {}
+      for _, w in ipairs(wins) do
+        t[w] = vim.api.nvim_win_get_width(w)
+      end
+      return t
+    end
+
+    for _, side in ipairs({ "right", "left" }) do
+      it(("keeps every width with two editor columns and a sidebar, %s layout"):format(side), function()
+        local claude, e1 = open_claude(side)
+        vim.api.nvim_set_current_win(e1)
+        vim.cmd("vsplit")
+        local e2 = vim.api.nvim_get_current_win()
+        pause(100)
+        local tree = sidebar((side == "left" and "topleft" or "botright") .. " 30vsplit")
+        local wins = { e1, e2, tree, claude }
+        local before = widths_of(wins)
+        pause(300)
+
+        for _, w in ipairs(wins) do
+          assert.equals(before[w], vim.api.nvim_win_get_width(w), "window " .. w)
+          assert.is_true(vim.api.nvim_win_get_width(w) > 1)
+        end
+        local edge = side == "left" and 0 or vim.o.columns - vim.api.nvim_win_get_width(claude)
+        assert.equals(edge, col(claude))
+      end)
+    end
+
+    it("leaves Claude where the user put it with wincmd H when a grid window opens", function()
+      local claude, editor = open_claude()
+      vim.api.nvim_set_current_win(claude)
+      vim.cmd("wincmd H")
+      assert.equals(0, col(claude))
+
+      vim.api.nvim_set_current_win(editor)
+      vim.cmd("vsplit")
+      pause(300)
+
+      assert.equals(0, col(claude))
+    end)
+
+    it("keeps the width of two sidebars on the same side", function()
+      local claude = open_claude()
+      vim.cmd("wincmd p")
+
+      local first = sidebar("botright 30vsplit")
+      pause(300)
+      local second = sidebar("botright 25vsplit")
+      -- Neovim's own split took columns from the first sidebar; the move must give back what the windows had.
+      local widths = {}
+      for _, w in ipairs({ first, second }) do
+        widths[w] = vim.api.nvim_win_get_width(w)
+      end
+      pause(300)
+
+      assert.equals(vim.o.columns, col(claude) + vim.api.nvim_win_get_width(claude))
+      assert.is_true(col(first) < col(second) and col(second) < col(claude), "sidebars stay inside Claude")
+      assert.equals(widths[first], vim.api.nvim_win_get_width(first))
+      assert.equals(widths[second], vim.api.nvim_win_get_width(second))
+      assert.equals(math.floor(vim.o.columns * 0.40), vim.api.nvim_win_get_width(claude))
+    end)
+  end)
+
   describe("leaving Neovim", function()
     it(":q on the last editor window closes the Claude window first and Neovim leaves", function()
       local repo = vim.fn.getcwd()

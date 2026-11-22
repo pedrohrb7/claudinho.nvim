@@ -217,6 +217,7 @@ describe("Config module", function()
     assert(c.window.left.width == 0.40)
     assert(c.window.left.diff_width == nil)
     assert(c.window.tab_title_max == 24)
+    assert(c.window.keep_outermost == true)
     assert(c.keymaps.preset == false)
     assert(c.notify == false)
   end)
@@ -226,6 +227,13 @@ describe("Config module", function()
     assert(c.window.layout == "right")
     assert(c.window.right.width == 0.40)
     assert(c.notify == false)
+  end)
+
+  it("should accept keep_outermost = false and fall back to true on an invalid value", function()
+    assert(config.apply({ window = { keep_outermost = false } }).window.keep_outermost == false)
+    for _, bad in ipairs({ "no", 1, {} }) do
+      assert(config.apply({ window = { keep_outermost = bad } }).window.keep_outermost == true)
+    end
   end)
 
   it("should accept the left layout and fall back on an invalid window.left", function()

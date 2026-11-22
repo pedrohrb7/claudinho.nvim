@@ -95,6 +95,7 @@
 
 ---@class ClaudinhoWindowConfig
 ---@field layout "right"|"left"|"bottom"|"float"|"tab"
+---@field keep_outermost boolean Keep the Claude window the outermost column of the right/left layouts when another window opens on its side
 ---@field right { width: number, diff_width: number|nil }
 ---@field left { width: number, diff_width: number|nil }
 ---@field bottom { height: number }

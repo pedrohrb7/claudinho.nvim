@@ -42,6 +42,7 @@ M.defaults = {
   },
   window = {
     layout = "right", -- "right", "left", "bottom", "float" or "tab"
+    keep_outermost = true, -- keep the Claude window the outermost column of the right/left layouts when another window opens on its side
     right = {
       width = 0.40, -- fraction of the editor width, in (0, 1)
       diff_width = nil, -- nil, or a fraction in (0, 1): width while a diff is open
@@ -403,6 +404,8 @@ function M.normalize_new_keys(config)
       window.layout = d.layout
     end
   end
+
+  check(window, "keep_outermost", "window.keep_outermost", d.keep_outermost, is_boolean)
 
   -- `right` and `left` share their rules, and both are checked whatever the layout in use.
   local function normalize_side(side)

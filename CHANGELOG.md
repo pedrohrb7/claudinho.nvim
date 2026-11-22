@@ -10,6 +10,7 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ### Added
 
+- `window.keep_outermost` (default `true`): with `true`, the `right` and `left` layouts keep the Claude window the outermost column when another full-height window opens on its side. With `false` the plugin never moves the window, which suits a layout manager such as edgy.nvim. A value that is not a boolean gives `[Claudinho] window.keep_outermost = <v> is not valid; using true.`. A new `setup()` applies from the next new window, without restarting the tab.
 - Clicks on the statusline of the Claude window: the left button on the model opens the model choice, on the effort sends `/effort` and focuses the terminal, and on the mode moves Claude to the next permission mode. Right and middle clicks do nothing. A click that takes Neovim out of terminal mode gives it back; the action runs after the mouse release (or after 500 ms), because the release would take terminal mode away again with `laststatus=3`.
 - `:Claudinho select-effort` (sends `/effort` to the active tab, shows the window and focuses the terminal) and `:Claudinho mode-next` (sends Shift+Tab, the next permission mode, without moving the window or the focus). The `keymaps` preset maps them to `<leader>ae` and `<leader>ap` (22 keys).
 - The usage limits of the account at the right of the statusline: `5h 23% (14:30) · 7d 41% (Mon 09:00)`. The reset time is `HH:MM` today, `<Ddd> HH:MM` in 1 to 6 days and `<Mmm> <D> HH:MM` after that; an item leaves within 1 s after its window resets, also after a suspend. The usage has one value for all tabs (the most recent one), and out-of-range values are ignored. On a narrow window the times go first, then `7d`, then `5h`; the left side is never cut.
@@ -23,6 +24,11 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 - The default `window.right.width` and `window.left.width` go from 0.30 to 0.40, so the full status fits from about 155 screen columns. A value you set does not change.
 - With `laststatus=3` and the focus in the Claude window, the status sits in the columns of that window (model, effort and mode at its left edge, the usage at its right edge, the rest of the global line blank), and the narrow-window order uses the window width. Other `laststatus` values do not change.
 - `select-model` goes through the key guard, on the tab that is active when you pick, and replies instead of sending `/model` over a dialog or a prompt it cannot clear. It never opens a second choice while one is open.
+
+### Fixed
+
+- The Claude window stays the outermost column of the `right` and `left` layouts when a sidebar (a file explorer, `botright vsplit`) opens at the same edge; the widths of all windows are kept.
+- Test runs no longer depend on the caller's environment: the stub `claude` is first on PATH whatever spelling of the repo path is used, and `session_spec` no longer reads the inherited `CLAUDINHO_*` and `CLAUDE_CODE_SSE_PORT`.
 
 ## [0.2.0] - 2026-11-18
 

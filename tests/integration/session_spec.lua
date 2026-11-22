@@ -16,7 +16,15 @@ describe("session", function()
   local http_post = require("tests.helpers.http_post")
   local tab_env = require("tests.helpers.tab_env")
 
-  local env, saved_lock_dir, session
+  -- A shell that exports these would make the vim.env asserts fail before the session starts.
+  local CALLER_VARS = {
+    "CLAUDINHO_PORT",
+    "CLAUDINHO_TOKEN",
+    "CLAUDE_CODE_SSE_PORT",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION",
+  }
+
+  local env, saved_lock_dir, session, saved_vars
 
   ---@param terminal_cmd string
   ---@return table config
@@ -53,6 +61,11 @@ describe("session", function()
   end
 
   before_each(function()
+    saved_vars = {}
+    for _, name in ipairs(CALLER_VARS) do
+      saved_vars[name] = vim.env[name]
+      vim.env[name] = nil
+    end
     env = tab_env.new()
     saved_lock_dir = lockfile.lock_dir
     -- lock_dir is read once when the module loads, so the spec points it at its own folder.
@@ -66,6 +79,9 @@ describe("session", function()
     end
     lockfile.lock_dir = saved_lock_dir
     tab_env.remove(env)
+    for _, name in ipairs(CALLER_VARS) do
+      vim.env[name] = saved_vars[name]
+    end
   end)
 
   it("gives the process the port and the token of its own tab, and not vim.env", function()

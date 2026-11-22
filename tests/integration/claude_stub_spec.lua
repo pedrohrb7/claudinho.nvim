@@ -8,7 +8,9 @@ if vim == nil or vim.fn.has("nvim") ~= 1 then
 end
 
 describe("the stub claude on PATH", function()
+  -- Resolved like tests/minimal_init.lua does: the spec can come in through a symlinked spelling of the repository.
   local stub = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h") .. "/bin/claude"
+  stub = (vim.uv or vim.loop).fs_realpath(stub) or vim.fn.resolve(stub)
 
   it("is the first PATH entry", function()
     assert.equal(vim.fn.fnamemodify(stub, ":h"), vim.env.PATH:match("^[^:]*"))

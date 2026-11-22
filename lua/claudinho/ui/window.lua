@@ -475,6 +475,131 @@ function M.resize()
   })
 end
 
+local moving_edge = false
+local seen_wins = {}
+
+---The option `window.keep_outermost`, read from the current config each time; only an explicit `false` turns it off.
+---@return boolean
+local function keep_outermost()
+  return window_config().keep_outermost ~= false
+end
+
+---The current mode; a seam for tests, which cannot reach terminal mode in a headless Neovim.
+---@return string
+function M._mode()
+  return vim.api.nvim_get_mode().mode
+end
+
+---Whether a window of the editor grid (not a float) that `seen_wins` did not know shows up; it records the ones there are.
+---A float (hover, completion, a notification) is not one, so it never asks for a move.
+---@return boolean
+local function new_grid_window()
+  local found = false
+  local now = {}
+  for _, w in ipairs(vim.api.nvim_list_wins()) do
+    if not is_float(w) then
+      now[w] = true
+      if not seen_wins[w] then
+        found = true
+      end
+    end
+  end
+  seen_wins = now
+  return found
+end
+
+---Move the Claude window to the edge again, then give the widths back: its own first (the other order shrinks the sidebar),
+---then the others left to right, so each keeps its width whatever its neighbours took.
+---@param win integer
+---@param name string
+---@param current integer
+---@param mode string
+---@param widths table<integer, integer>
+local function move_to_edge(win, name, current, mode, widths)
+  if not pcall(vim.api.nvim_win_set_config, win, { win = -1, split = name }) then
+    return
+  end
+  pcall(vim.api.nvim_win_set_width, win, widths[win])
+  local others = {}
+  for w in pairs(widths) do
+    if w ~= win and vim.api.nvim_win_is_valid(w) then
+      others[#others + 1] = { win = w, col = vim.api.nvim_win_get_position(w)[2] }
+    end
+  end
+  -- Left to right on both sides: `win_setwidth` takes the room from the frames after the window first, so the windows
+  -- before it keep the width they got.
+  table.sort(others, function(x, y)
+    if x.col ~= y.col then
+      return x.col < y.col
+    end
+    return x.win < y.win
+  end)
+  for _, o in ipairs(others) do
+    pcall(vim.api.nvim_win_set_width, o.win, widths[o.win])
+  end
+  if vim.api.nvim_win_is_valid(current) and vim.api.nvim_get_current_win() ~= current then
+    pcall(vim.api.nvim_set_current_win, current)
+  end
+  if mode == "t" and current == win and vim.api.nvim_get_current_win() == win and M._mode() ~= "t" then
+    pcall(vim.cmd, "startinsert")
+  end
+  redraw(win)
+end
+
+---Keep the Claude window the outermost column of its side. A sidebar that opens later at the same edge (`botright
+---vsplit`, a file explorer) lands between the editor and the Claude window; the window moves back to the edge, and the
+---other windows keep their widths. Only the layouts `right` and `left`, only in the tab of the window, only after a
+---new window of the grid, and only when the Claude window is a column of its own that is neither at its edge nor at the
+---opposite one (a `wincmd H` or `wincmd L` of the user is a choice), so a resize, a split or a move the user made is
+---never undone.
+local function ensure_edge()
+  if moving_edge or not keep_outermost() then
+    return
+  end
+  local win = valid_win()
+  local name = layout()
+  if not win or (name ~= "right" and name ~= "left") or is_float(win) then
+    return
+  end
+  if M.state.tabpage ~= vim.api.nvim_get_current_tabpage() or vim.api.nvim_win_get_tabpage(win) ~= M.state.tabpage then
+    return
+  end
+  local top = vim.fn.winlayout()
+  if top[1] ~= "row" then
+    return
+  end
+  local claude_is_column = false
+  for _, node in ipairs(top[2]) do
+    if node[1] == "leaf" and node[2] == win then
+      claude_is_column = true
+    end
+  end
+  if not claude_is_column then
+    return -- Claude is in a column with other windows (a split of it): nothing to restore
+  end
+  local first, last = top[2][1], top[2][#top[2]]
+  for _, end_node in ipairs({ first, last }) do
+    if end_node[1] == "leaf" and end_node[2] == win then
+      return -- at its edge, or at the opposite one by the user's choice
+    end
+  end
+
+  moving_edge = true
+  local current = vim.api.nvim_get_current_win()
+  local mode = M._mode()
+  local widths = {}
+  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(M.state.tabpage)) do
+    if not is_float(w) then
+      widths[w] = vim.api.nvim_win_get_width(w)
+    end
+  end
+  local ok, err = pcall(move_to_edge, win, name, current, mode, widths)
+  moving_edge = false
+  if not ok then
+    logger.error("window", "Cannot keep the Claude window at the edge: " .. tostring(err))
+  end
+end
+
 ---Whether another window than `current` and the Claude window shows an ordinary file, in any Neovim tab.
 ---@param current integer
 ---@return boolean
@@ -542,7 +667,12 @@ function M.setup()
   })
   vim.api.nvim_create_autocmd("WinNew", {
     group = group,
-    callback = clear_copied_options,
+    callback = function()
+      clear_copied_options()
+      if new_grid_window() and keep_outermost() then
+        vim.schedule(ensure_edge)
+      end
+    end,
   })
   -- `:q` on the last editor window: the Claude window goes first, so Neovim leaves and the exit rule applies (46).
   vim.api.nvim_create_autocmd("QuitPre", {
@@ -587,6 +717,8 @@ end
 function M.teardown()
   pcall(vim.api.nvim_del_augroup_by_name, AUGROUP)
   ready = false
+  moving_edge = false
+  seen_wins = {}
   require("claudinho.ui.status").left_mode = nil
   M.state = { win = nil, tabpage = nil, hidden_by_diff = false }
 end

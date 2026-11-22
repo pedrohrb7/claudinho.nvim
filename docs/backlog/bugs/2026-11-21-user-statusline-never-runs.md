@@ -1,6 +1,6 @@
 # A `statusLine` do usuário nunca roda nas abas do plugin
 
-- **Status:** Open
+- **Status:** Won't fix
 - **Reported:** 2026-11-21
 - **Severity:** medium
 - **Environment:** local
@@ -42,7 +42,9 @@ Cada aba inicia `claude --settings <arquivo temporário>` (`lua/claudinho/sessio
 
 ## Fix
 
-Não corrigido. Correção proposta (aceita pelo usuário): o relay de statusline também encadeia a `statusLine` original do usuário.
+Não será corrigido (decisão de 2026-11-21, veja "Decisão").
+
+Correção que havia sido proposta (aceita pelo usuário antes da decisão, registrada como referência): o relay de statusline também encadeia a `statusLine` original do usuário.
 
 1. Resolver o comando original no Neovim, na abertura da aba (não a cada chamada do relay), com a mesma precedência que o Claude usa sem `--settings`: managed settings, `.claude/settings.local.json`, `.claude/settings.json` no cwd da aba, e `~/.claude/settings.json` (ou `$CLAUDE_CONFIG_DIR/settings.json`). Passar o comando ao relay numa variável de ambiente por aba, como a porta e o token. Uma mudança no meio da sessão exige `tab-restart`.
 2. O relay posta primeiro e depois inicia o comando do usuário destacado (`detached = true`), com o mesmo JSON no stdin e stdout/stderr descartados. Sai sem esperar. O filho destacado também sobrevive ao Claude cancelando o script em execução quando chega um novo POST. Um arquivo de lock por aba impede um segundo spawn enquanto o anterior roda, para que um comando travado não acumule processos.
@@ -52,3 +54,9 @@ Não corrigido. Correção proposta (aceita pelo usuário): o relay de statuslin
 6. A saída continua descartada: a TUI do Claude não repete o status, como o README promete.
 7. Sem `statusLine` do usuário, nada muda.
 8. Docs: README pt/en (linhas 134 e 158), CHANGELOG e a descrição do relay em ARCHITECTURE e PROTOCOL.
+
+## Decisão
+
+- **2026-11-21 - Won't fix.** O usuário decidiu não corrigir.
+- Motivo: o único consumidor dos efeitos colaterais da `statusLine` do usuário era a integração com o conky dele, que está sendo removida. O plugin não precisa da `statusLine` do usuário para funcionar, e o README.md já documenta que o plugin sobrepõe a `statusLine` nas abas do plugin.
+- Reabertura: a entrada pode ser reaberta se surgir uma necessidade do plugin que dependa de a `statusLine` do usuário rodar. A correção proposta acima serve de ponto de partida.

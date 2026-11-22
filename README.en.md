@@ -173,7 +173,7 @@ Leaving Neovim is the same as `kill-all`, with no questions: pending diffs are r
 
 - Every size is a fraction in (0, 1) of the editor width (or height). The sizes of `right` and `left` are independent: with the `left` layout only those of `window.left` count, with `right` only those of `window.right`. Both tables are validated whatever layout is in use.
 - `window.right.diff_width` and `window.left.diff_width` (default `nil`) are the window width while a diff is open. With `nil`, the normal width applies. Each one applies only to the layout on its own side.
-- `left` is the mirror of `right`. With a file explorer (nvim-tree, `:Lexplore`) also on the left edge, the column order follows whichever opened last, and the diff opens in the editor area, not next to the explorer.
+- `left` is the mirror of `right`. With a file explorer (nvim-tree, `:Lexplore`) also on the left edge, the Claude window stays the outermost column and both keep their widths, and the diff opens in the editor area, not next to the explorer. The plugin leaves the window alone when you split it (`:split`, `:help`) or move it by hand to the opposite edge (`<C-w>H` / `<C-w>L`), in the `bottom`, `float` and `tab` layouts, and for floating windows. Limits: if you switch tabs before the check runs, the window is fixed only at the next new window in that tab; a second sidebar on the same side is squeezed by Neovim itself before the plugin acts. With `window.keep_outermost = false` the plugin never moves the window, which suits a layout manager such as edgy.nvim; a value that is not a boolean gives an error and uses `true`. A new `setup()` applies from the next new window, without restarting the tab.
 - With `float`, the window hides when a diff opens, so it does not cover it, and comes back with `toggle`, `open` or `focus`. The border uses `'winborder'` when it is not empty, otherwise `"rounded"`.
 - Closing the window with Neovim commands (`:q`, `<C-w>c`) is the same as hiding it. `:q` on the last editor window closes the Claude window first and Neovim exits.
 - An invalid layout value falls back to `"right"`, with an error message listing the valid ones: `right, left, bottom, float, tab`.
@@ -207,6 +207,7 @@ require("claudinho").setup({
     bottom = { height = 0.30 },
     float = { width = 0.80, height = 0.80 },
     tab_title_max = 24,      -- longest title in the winbar, in columns
+    keep_outermost = true,   -- right/left: keep the Claude window the outermost column; false never moves it
   },
 
   keymaps = { preset = false },  -- true maps the preset (see Keymaps)

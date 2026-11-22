@@ -173,7 +173,7 @@ Sair do Neovim equivale a `kill-all`, sem perguntas: os diffs pendentes são rej
 
 - Todo tamanho é uma fração em (0, 1) da largura (ou da altura) do editor. Os tamanhos de `right` e de `left` são independentes: com o layout `left` só valem os de `window.left`, com o `right` só os de `window.right`. As duas tabelas são validadas qualquer que seja o layout em uso.
 - `window.right.diff_width` e `window.left.diff_width` (padrão `nil`) são a largura da janela enquanto um diff está aberto. Com `nil`, vale a largura normal. Os dois só se aplicam ao layout do mesmo lado.
-- O `left` é o espelho do `right`. Com um explorer de arquivos (nvim-tree, `:Lexplore`) também na borda esquerda, a ordem das colunas segue quem abriu por último, e o diff abre na área do editor, não ao lado do explorer.
+- O `left` é o espelho do `right`. Com um explorer de arquivos (nvim-tree, `:Lexplore`) também na borda esquerda, a janela do Claude continua sendo a coluna mais externa e as larguras de ambos são mantidas, e o diff abre na área do editor, não ao lado do explorer. O plugin não mexe na janela quando você a divide (`:split`, `:help`) ou a move à mão para a borda oposta (`<C-w>H` / `<C-w>L`), nos layouts `bottom`, `float` e `tab`, e em janelas flutuantes. Limites: se você trocar de aba antes da checagem, a janela só é corrigida na próxima janela nova daquela aba; uma segunda sidebar no mesmo lado é espremida pelo próprio Neovim antes de o plugin agir. Com `window.keep_outermost = false` o plugin nunca move a janela, o que serve a um gerenciador de layout como o edgy.nvim; um valor que não seja booleano gera erro e usa `true`. Um novo `setup()` vale a partir da próxima janela nova, sem reiniciar a aba.
 - No `float`, a janela se esconde quando um diff abre, para não cobri-lo, e volta com `toggle`, `open` ou `focus`. A borda usa `'winborder'` quando ele não está vazio, senão `"rounded"`.
 - Fechar a janela com os comandos do Neovim (`:q`, `<C-w>c`) é o mesmo que esconder. `:q` na última janela do editor fecha a janela do Claude antes e o Neovim sai.
 - Um valor de layout inválido cai em `"right"`, com uma mensagem de erro que lista os válidos: `right, left, bottom, float, tab`.
@@ -207,6 +207,7 @@ require("claudinho").setup({
     bottom = { height = 0.30 },
     float = { width = 0.80, height = 0.80 },
     tab_title_max = 24,      -- maior título na winbar, em colunas
+    keep_outermost = true,   -- right/left: mantém a janela do Claude como a coluna mais externa; false nunca a move
   },
 
   keymaps = { preset = false },  -- true mapeia o preset (veja Atalhos)
