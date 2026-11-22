@@ -21,6 +21,8 @@
 - Observação (2026-11-17, gate da Task 23 do base-ui, test-runner): o teste passou no runner completo de integração (Neovim 0.12.3). A falha é, portanto, intermitente ou dependente do caminho de execução; o entry segue Open.
 - Visto de novo (2026-11-18, gate final da Task 21 do base-ui, test-runner): na primeira execução do gate falhou com "Passed in '/home/phrb/workspaces/claudinho.nvim/tests/bin', expected '/mnt/data/workspaces/claudinho.nvim/tests/bin'". A primeira entrada do PATH era o diretório do stub do mesmo repo por outro caminho (o repo também abre como /home/phrb/workspaces/claudinho.nvim), não um `claude` real. Na reexecução o mesmo arquivo passou. Sugere que o spec compara caminhos sem resolvê-los, ou que o PATH vaza de um runner anterior.
 
+- Visto de novo (2026-11-20, feature status-interativo, Tasks 1 e 15, test-runner): `tests/integration/claude_stub_spec.lua:14` falha no Neovim 0.12.3 e 0.12.0 e no HEAD de base, com o repo acessado por `/home/phrb/workspaces/claudinho.nvim` (link para `/mnt/data/workspaces/claudinho.nvim`): esperado `/mnt/data/workspaces/claudinho.nvim/tests/bin`, recebido `/home/phrb/workspaces/claudinho.nvim/tests/bin`. Correção sugerida: comparar `vim.fn.resolve` dos dois lados.
+
 ## Steps to reproduce
 
 1. `mise exec -- ./scripts/run_integration_tests_individually.sh` (Neovim 0.12.3).

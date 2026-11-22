@@ -15,6 +15,7 @@ describe("sessions", function()
     "claudinho.ui.window",
     "claudinho.selection",
     "claudinho.diff",
+    "claudinho.usage",
   }
   local saved_loaded, restore_list
   local log, state
@@ -91,6 +92,15 @@ describe("sessions", function()
       window_show = {},
       diff_closed = {},
     }
+
+    -- A usage module that logs every call: nothing of the registry may touch the usage value but `stop`.
+    package.loaded["claudinho.usage"] = setmetatable({}, {
+      __index = function(_, name)
+        return function()
+          table.insert(log, "usage." .. name)
+        end
+      end,
+    })
 
     stub(vim.fn, "getcwd", function()
       return state.cwd
@@ -586,6 +596,17 @@ describe("sessions", function()
       assert.is_nil(sessions.state.active)
     end)
 
+    it("does not touch the usage value", function()
+      sessions.new()
+      sessions.new()
+
+      sessions.kill_all()
+
+      for _, entry in ipairs(log) do
+        assert.is_nil(entry:match("^usage%."))
+      end
+    end)
+
     it("rejects before it drains and drains before it closes", function()
       local first = assert(sessions.new())
       first.pending_diffs = { (waiting_diff("a")) }
@@ -956,6 +977,34 @@ describe("sessions", function()
       assert.equals(1, count("session.close.1"))
       assert.equals(1, count("session.close.2"))
       assert.same({}, sessions.state.tabs)
+    end)
+
+    it("VimLeavePre stops the usage clock and nothing else of the usage", function()
+      sessions.new()
+      sessions.setup_autocmds()
+
+      callback_of("VimLeavePre")()
+
+      assert.equals(1, count("usage.stop"))
+      local others = 0
+      for _, entry in ipairs(log) do
+        if entry:match("^usage%.") and entry ~= "usage.stop" then
+          others = others + 1
+        end
+      end
+      assert.equals(0, others)
+    end)
+
+    it("closing every tab one by one does not touch the usage value", function()
+      sessions.new()
+      sessions.new()
+
+      sessions.close(1)
+      sessions.close(2)
+
+      assert.equals(0, count("usage.stop"))
+      assert.equals(0, count("usage.update"))
+      assert.equals(0, count("usage.reset"))
     end)
 
     it("BufWipeout of the buffer of a tab closes the tab", function()

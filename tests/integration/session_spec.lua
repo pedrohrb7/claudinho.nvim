@@ -114,6 +114,36 @@ describe("session", function()
     assert.equals(0, vim.fn.filereadable(env.lock_dir .. "/" .. port .. ".lock"))
   end)
 
+  it("leaves the settings file and the environment as they were with the default prompt_suggestions", function()
+    session = session_module.new(1, make_config(env.idle_cmd))
+    assert.is_true((session_module.start(session)))
+
+    local seen = wait_for_env()
+    local settings = read_json(session.settings_path)
+    local keys = vim.tbl_keys(settings)
+    table.sort(keys)
+
+    assert.are.same({ "hooks", "statusLine" }, keys)
+    assert.is_nil(settings.promptSuggestionEnabled)
+    assert.is_nil(seen.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+  end)
+
+  it("turns the prompt suggestions off in the settings file and in the environment", function()
+    local config = make_config(env.idle_cmd)
+    config.terminal.prompt_suggestions = false
+    session = session_module.new(1, config)
+    assert.is_true((session_module.start(session)))
+
+    local seen = wait_for_env()
+    local settings = read_json(session.settings_path)
+
+    assert.is_false(settings.promptSuggestionEnabled)
+    assert.is_not_nil(settings.statusLine)
+    assert.is_not_nil(settings.hooks)
+    assert.equals("false", seen.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+    assert.is_nil(vim.env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+  end)
+
   it("stops the process on close", function()
     session = session_module.new(1, make_config(env.idle_cmd))
     assert.is_true((session_module.start(session)))

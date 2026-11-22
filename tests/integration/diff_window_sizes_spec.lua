@@ -341,7 +341,7 @@ describe("openDiff window sizes", function()
 
     local terminal_win = vim.fn.bufwinid(terminal.get_active_terminal_bufnr())
     assert.are_not.equal(-1, terminal_win, "the Claude terminal is shown again")
-    assert.equal(math.floor(vim.o.columns * 0.30), vim.api.nvim_win_get_width(terminal_win))
+    assert.equal(math.floor(vim.o.columns * 0.40), vim.api.nvim_win_get_width(terminal_win))
   end)
 
   -- Opens a diff next to the user's window and a second one, which gets its own tab because the user's tab now has a

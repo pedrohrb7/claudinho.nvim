@@ -14,6 +14,10 @@ local M = {}
 ---How long `close` waits for the job to end before it deletes the buffer anyway (neovim/neovim#42508).
 M.CLOSE_WAIT_MS = 1000
 
+---Delays of the screen readings that follow a status line POST whose first reading did not decide the mode, in ms from
+---the POST.
+M.REREAD_MS = { 150, 400, 1000 }
+
 ---How long `close` waits for the write queues of the clients to empty, so a rejection reaches them.
 M.DRAIN_MS = 200
 
@@ -87,6 +91,10 @@ local function build_env(port, token, config)
     CLAUDINHO_PORT = tostring(port),
     CLAUDINHO_TOKEN = token,
   }
+  -- Before config.env: a user's entry wins, and so does nothing else (the variable beats any settings file).
+  if require("claudinho.config").suggestions_off(config) then
+    env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION = "false"
+  end
   for key, value in pairs(config.env or {}) do
     env[key] = value
   end
@@ -146,7 +154,57 @@ local function release(session)
   session.token = nil
 end
 
----Merge what a POST brought into `session.data`. A field the POST did not carry keeps its old value (rule 52).
+---Read the mode line of the terminal buffer of the session and keep it in `session.data.mode`. A read that fails or
+---does not decide changes nothing.
+---@param session ClaudinhoSession
+---@return boolean changed
+---@return boolean decided
+local function read_mode(session)
+  local ok, screen = pcall(function()
+    return require("claudinho.sources.tui_screen").read(session.buf)
+  end)
+  if not ok or type(screen) ~= "table" or screen.mode == nil then
+    logger.debug(
+      "status",
+      label(session) .. " screen read: prompt",
+      ok and type(screen) == "table" and tostring(screen.prompt) or "none",
+      "mode code none"
+    )
+    return false, false
+  end
+  logger.debug("status", label(session) .. " screen read: prompt", tostring(screen.prompt), "mode code", screen.mode)
+  if session.data.mode ~= screen.mode then
+    session.data.mode = screen.mode
+    return true, true
+  end
+  return false, true
+end
+
+---Read the screen again after the delays of `M.REREAD_MS`, until one reading decides. A newer POST (another `gen`), a
+---closing session or an ended process drops the reading.
+---@param session ClaudinhoSession
+local function schedule_rereads(session)
+  local gen = session.screen_gen
+  local done = false
+  for _, delay in ipairs(M.REREAD_MS) do
+    vim.defer_fn(function()
+      if done or session.screen_gen ~= gen or session.closing or session.state ~= "running" then
+        return
+      end
+      local changed, decided = read_mode(session)
+      if decided then
+        done = true
+      end
+      if changed then
+        report("on_change", session)
+      end
+    end, delay)
+  end
+end
+
+---Merge what a POST brought into `session.data`. A field the POST did not carry keeps its old value (rule 52). A
+---status line POST also carries the vim mode and the usage limits, and makes the session read its own screen for the
+---permission mode.
 ---@param session ClaudinhoSession
 ---@param kind "statusline"|"hook"
 ---@param body string
@@ -168,8 +226,28 @@ local function apply_post(session, kind, body)
       changed = true
     end
   end
+
+  local decided = true
+  if kind == "statusline" then
+    -- Not part of `session.data`: it is not status, and nil (vim mode off) is a value.
+    if session.vim_mode ~= fields.vim_mode then
+      session.vim_mode = fields.vim_mode
+      changed = true
+    end
+    if fields.rate_limits ~= nil then
+      changed = require("claudinho.usage").update(fields.rate_limits) or changed
+    end
+    session.screen_gen = (session.screen_gen or 0) + 1
+    local screen_changed
+    screen_changed, decided = read_mode(session)
+    changed = screen_changed or changed
+  end
+
   if changed then
     report("on_change", session)
+  end
+  if not decided then
+    schedule_rereads(session)
   end
 end
 
@@ -306,7 +384,9 @@ function M.start(session, extra_args)
   end
   made.lock_port = port
 
-  local settings_path, settings_err = require("claudinho.session_settings").write(session)
+  local settings_path, settings_err = require("claudinho.session_settings").write(session, {
+    prompt_suggestions = not require("claudinho.config").suggestions_off(config),
+  })
   if not settings_path then
     return undo(start_error(session, tostring(settings_err)))
   end
@@ -396,6 +476,11 @@ function M.restart(session)
   if session.state ~= "exited" then
     return false, label(session) .. " is still running"
   end
+  -- The suggestions key follows the current configuration; the other per-session keys stay as they were.
+  local terminal = vim.tbl_extend("force", type(session.config.terminal) == "table" and session.config.terminal or {}, {
+    prompt_suggestions = not require("claudinho.config").suggestions_off(require("claudinho.config").current()),
+  })
+  session.config = vim.tbl_extend("force", session.config, { terminal = terminal })
   local old_buf = session.buf
   local session_id = session.data.session_id
   -- One argv word: `--resume` takes an optional value, so a separate word could be read as a flag.

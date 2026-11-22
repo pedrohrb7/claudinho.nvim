@@ -48,18 +48,24 @@ local function window_layout()
   return type(window) == "table" and window.layout or "right"
 end
 
+---The key of the `window` table that sizes the Claude window: `left` with the `left` layout, else `right`.
+---@return "left"|"right" key
+local function side_key()
+  return window_layout() == "left" and "left" or "right"
+end
+
 ---The `window` table that sizes the Claude window: `window.left` with the `left` layout, else `window.right`.
 ---@return table side An empty table when the config has none
 local function sized_side()
   local window = config and config.window
-  local key = window_layout() == "left" and "left" or "right"
+  local key = side_key()
   return type(window) == "table" and type(window[key]) == "table" and window[key] or {}
 end
 
 ---Resolve the Claude window's width fraction for the current context.
 ---While a diff is active, an optional `diff_width` of the layout's side (`window.right` or `window.left`; a number in
 ---the open interval (0, 1)) takes precedence so the Claude window can shrink to give the diff more room. It falls back
----to the idle `width` of that side, then to the 0.30 default.
+---to the idle `width` of that side, then to the default of `config.defaults` for that side.
 ---@param when "diff"|"idle" Whether a diff is currently active or being torn down
 ---@return number fraction A width fraction in (0, 1)
 local function resolve_split_width_percentage(when)
@@ -67,7 +73,7 @@ local function resolve_split_width_percentage(when)
 
   local idle = side.width
   if type(idle) ~= "number" or idle <= 0 or idle >= 1 then
-    idle = 0.30
+    idle = require("claudinho.config").defaults.window[side_key()].width
   end
 
   if when == "diff" then

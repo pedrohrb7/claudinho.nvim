@@ -33,6 +33,9 @@ The toolchain comes from [mise](https://mise.jdx.dev) (`mise.toml`). `mise run <
   - `sessions.lua` - registry of the per-tab sessions, active tab, routing, autocmds (`ExitPre`, then `VimLeavePre`)
   - `session.lua` - one session: server, lock file, settings and `claude` process (all-or-nothing start, restart, close order); the job gets its env vars only in its env and starts from argv, not a shell
   - `session_settings.lua`, `sources/relay.lua`, `sources/session_data.lua` - the per-session settings file, the relay script (always exits 0) and the parsing of the status line and hook JSON
+  - `sources/tui_screen.lua` - reads the tail of a tab's terminal buffer: prompt state (empty, text, none) and mode line
+  - `tui_keys.lua` - keys sent to the Claude TUI (Shift+Tab, `/effort`, `/model`) behind the screen guard; its replies in `REPLIES`
+  - `usage.lua` - the single usage value of the account (`rate_limits`), in memory only, and the reset clock
   - `mention_queue.lua` - @-mention queue, one per server instance
   - `server/` - WebSocket server, one instance per session (`new`, `for_client`, `drain`; TCP, handshake, frames, clients, `http.lua` for the `POST /claudinho/*` routes, `mock.lua`)
   - `tools/` - MCP tools
@@ -40,8 +43,10 @@ The toolchain comes from [mise](https://mise.jdx.dev) (`mise.toml`). `mise run <
   - `terminal.lua` - facade over the active tab's terminal; `terminal/paste_fix.lua` - streamed-paste shim
   - `diff.lua`, `diff_inline.lua`, `selection.lua`, `lockfile.lua`, `integrations.lua`, `visual_commands.lua`
 - `tests/` - `unit/`, `integration/`, `mocks/`, `helpers/`, plus `minimal_init.lua` and `busted_setup.lua`
+  - `bin/claude_tui.lua` - TUI stub that draws measured screens; driven by `helpers/tui_stub.lua` and `helpers/tui_child.lua`
+  - `fixtures/tui/<claude version>/` - measured TUI screens, one per file (real U+00A0 after `❯`)
 - `fixtures/` - Neovim configs per file explorer (`netrw`, `nvim-tree`, `oil`, `mini-files`); `source fixtures/nvim-aliases.sh` then `vv <config>`
-- `scripts/` - test runner and helper scripts
+- `scripts/` - test runner and helper scripts; `dump_tui_screen.lua` captures the active tab's screen into `tests/fixtures/tui/` (`:luafile scripts/dump_tui_screen.lua` asks for the name, and asks before overwriting)
 - `docs/` - Portuguese project docs (`docs/features/<slug>/` holds plan, spec and log)
 
 ## Testing
@@ -51,6 +56,8 @@ Tests use busted, in files named `*_spec.lua` or `*_test.lua`. Run one file with
 - The unit run takes about 10 to 14 minutes. Give it a timeout of at least 15 minutes.
 - Integration specs in `tests/integration/` are pending under busted ("needs a real Neovim"). They run in a real Neovim through plenary.
 - To run a single integration file, use the runner's environment: `VIMINIT`, `CLAUDINHO_MINIMAL_INIT` and temporary `XDG_STATE_HOME`/`XDG_CONFIG_HOME` (see `scripts/run_integration_tests_individually.sh`). A plain `PlenaryBustedFile` loads whatever plugin is installed in your own Neovim instead of the repo.
+- The integration script runs whatever `nvim` is first on `PATH`, and the system one may not be 0.12.3: run it as `mise exec -- ./scripts/run_integration_tests_individually.sh`.
+- From inside a Claude Code shell, the inherited `CLAUDE_CODE_SSE_PORT`, `CLAUDINHO_PORT` and `CLAUDINHO_TOKEN` make `tests/integration/session_spec.lua` fail; unset them first (`env -u ...`).
 
 ## Test suites
 

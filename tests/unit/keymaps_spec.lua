@@ -90,9 +90,9 @@ describe("keymaps preset", function()
       commands.apply_preset({ keymaps = { preset = true } })
     end)
 
-    it("maps the twenty keys of the table", function()
-      assert.are.equal(20, #mapped)
-      assert.are.equal(20, #commands.PRESET)
+    it("maps the twenty-two keys of the table", function()
+      assert.are.equal(22, #mapped)
+      assert.are.equal(22, #commands.PRESET)
     end)
 
     it("maps the commands of the spec", function()
@@ -113,6 +113,8 @@ describe("keymaps preset", function()
         { "n", "<leader>a9", "<cmd>Claudinho tab 9<cr>" },
         { "n", "<leader>ax", "<cmd>Claudinho tab-close<cr>" },
         { "n", "<leader>am", "<cmd>Claudinho select-model<cr>" },
+        { "n", "<leader>ae", "<cmd>Claudinho select-effort<cr>" },
+        { "n", "<leader>ap", "<cmd>Claudinho mode-next<cr>" },
         { "n", "<leader>ab", "<cmd>Claudinho add %<cr>" },
         { "x", "<leader>as", ":Claudinho send<cr>" },
         { "n", "<leader>aa", "<cmd>Claudinho diff-accept<cr>" },
@@ -144,7 +146,7 @@ describe("keymaps preset", function()
     commands.apply_preset({ keymaps = { preset = true } })
 
     assert.is_nil(mapping("<leader>ac"))
-    assert.are.equal(19, #mapped)
+    assert.are.equal(21, #mapped)
     assert.are.equal(1, #notices)
     assert.are.equal("[Claudinho] keymaps.preset left <leader>ac alone: it is already mapped.", notices[1].msg)
     assert.is_true(notices[1].opts.once)
@@ -173,7 +175,7 @@ describe("keymaps preset", function()
 
     commands.apply_preset({ keymaps = { preset = true } })
 
-    assert.are.equal(18, #mapped)
+    assert.are.equal(20, #mapped)
     assert.are.equal(2, #notices)
   end)
 
@@ -186,7 +188,7 @@ describe("keymaps preset", function()
 
     commands.apply_preset({ keymaps = { preset = true } })
 
-    assert.are.equal(20, #mapped)
+    assert.are.equal(22, #mapped)
     assert.are.same({}, notices)
   end)
 end)

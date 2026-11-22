@@ -233,6 +233,26 @@ describe("sources.session_data", function()
       assert.same({ five_hour = { used = 10 } }, session_data.rate_limits({ five_hour = win(10) }))
     end)
 
+    it("leaves resets_at out when it is out of the range of dates, and keeps the window", function()
+      for _, bad in ipairs({ 1e11, 1e17, 2 ^ 62 }) do
+        assert.same({ five_hour = { used = 10 } }, session_data.rate_limits({ five_hour = win(10, bad) }))
+      end
+      assert.same(
+        { five_hour = { used = 10, resets_at = 99999999999 } },
+        session_data.rate_limits({
+          five_hour = win(10, 99999999999),
+        })
+      )
+    end)
+
+    it("drops a window whose used_percentage is above 1000, and keeps 1000", function()
+      assert.same({}, session_data.rate_limits({ five_hour = win(1000.5, 10), seven_day = win(1e19, 10) }))
+      assert.same(
+        { five_hour = { used = 1000, resets_at = 10 } },
+        session_data.rate_limits({ five_hour = win(1000, 10) })
+      )
+    end)
+
     it("ignores spend_limit and new fields", function()
       local r = session_data.rate_limits({
         five_hour = { used_percentage = 1, resets_at = 5, extra = true },

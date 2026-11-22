@@ -1,0 +1,56 @@
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 0       │ 9 May      │ .gitignore          │
+  │            │         │ 19:58      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 423     │ 17 Nov     │ .luarc.json         │
+  │            │         │ 23:04      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 2.4k    │ 17 Nov     │ init.lua            │
+  │            │         │ 23:04      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 1.1k    │ 9 May      │ LICENSE             │
+  │            │         │ 19:58      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ drwxr-xr-x │ -       │ 9 May      │ lua/                │
+  │            │         │ 19:58      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 6.4k    │ 18 Nov     │ nvim-pack-lock.json │
+  │            │         │ 22:21      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 4.8k    │ 17 Nov     │ README.md           │
+  │            │         │ 23:04      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 656k    │ 9 May      │ smoothvim.png       │
+  │            │         │ 19:58      │                     │
+  ├────────────┼─────────┼────────────┼─────────────────────┤
+  │ .rw-r--r-- │ 523k    │ 9 May      │ w2.png              │
+  │            │         │ 19:58      │                     │
+  └────────────┴─────────┴────────────┴─────────────────────┘
+
+  O comentário no init.lua não foi adicionado, porque você
+  recusou a edição. Me avisa se quer fazer de outro jeito.
+
+✻ Baked for 9s · done 10:22
+
+❯ roda um touch teste.txt                                      
+
+● Creating empty file teste.txt
+  ⎿  $ touch /home/user/.config/nvim/teste.txt
+
+───────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you - choose "switch
+ to auto mode" below
+ Create empty file teste.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ touch /home/user/.config/nvim/teste.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to /home/user/.config/nvim
+      from this project
+   3. Yes, and switch to auto mode · auto mode handles these 
+      prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend

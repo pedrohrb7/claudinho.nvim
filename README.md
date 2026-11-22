@@ -50,25 +50,27 @@ Com lazy.nvim, o mesmo mapeamento fica em `keys`, com `mode = "x"`:
 
 `:Claudinho` sem subcomando é o mesmo que `:Claudinho toggle`. O comando completa os subcomandos, os números das abas (em `tab`, `tab-close` e `tab-restart`) e arquivos (em `add`). Um subcomando desconhecido mostra um erro com a lista dos válidos.
 
-| Subcomando                     | O que faz                                                                                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `toggle`                       | Esconde a janela se ela está visível; senão a mostra. Sem abas, cria a aba 1                                                                                  |
-| `open`                         | Mostra a janela e foca o terminal (já visível, só foca). Sem abas, cria a aba 1                                                                               |
-| `hide`                         | Esconde a janela. A sessão continua rodando                                                                                                                   |
-| `focus`                        | Mostra e foca a janela; com ela em foco, esconde. Sem abas, cria a aba 1                                                                                      |
-| `new`                          | Cria uma aba nova, com o menor número livre, na pasta atual do Neovim (`:pwd`)                                                                                |
-| `tab <n>`                      | Ativa a aba `n` e mostra a janela                                                                                                                             |
-| `tab-next`, `tab-prev`         | Ativam a aba seguinte ou a anterior (dão a volta)                                                                                                             |
-| `tab-close [n]`                | Encerra a aba `n`, ou a ativa sem número: rejeita os diffs dela, encerra o processo e remove o lock file. Não pede confirmação                                |
-| `tab-restart <n>`              | Reabre o Claude numa aba encerrada, com o mesmo número e na mesma pasta, retomando a conversa (`--resume`) quando ela é conhecida. Numa aba rodando, só avisa |
-| `kill-all`                     | Encerra todas as abas, rejeita todos os diffs e fecha a janela. Não pede confirmação                                                                          |
-| `send`                         | Envia a seleção visual (ou os arquivos selecionados na árvore) como @-mention para a aba ativa                                                                |
-| `add {arquivo} [início] [fim]` | Adiciona um arquivo (e, opcionalmente, um intervalo de linhas) ao contexto da aba ativa                                                                       |
-| `tree-add`                     | Adiciona o arquivo (ou os arquivos selecionados) da árvore ao contexto                                                                                        |
-| `send-text {texto}`            | Digita o texto no terminal da aba ativa e envia. `:Claudinho! send-text {texto}` ou `send-text! {texto}` só insere, sem enviar                                |
-| `diff-accept`, `diff-deny`     | Aceita ou rejeita o diff da janela atual                                                                                                                      |
-| `close-all-diffs`              | Fecha os diffs que o próprio Claudinho abriu, de todas as abas; os pedidos que esperam a ativação de uma aba são rejeitados                                   |
-| `select-model`                 | Escolhe um modelo (lista `models`). Com uma aba rodando, envia `/model <valor>` a ela; sem abas, cria a aba 1 com `claude --model <valor>`                    |
+| Subcomando                     | O que faz                                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `toggle`                       | Esconde a janela se ela está visível; senão a mostra. Sem abas, cria a aba 1                                                                                                         |
+| `open`                         | Mostra a janela e foca o terminal (já visível, só foca). Sem abas, cria a aba 1                                                                                                      |
+| `hide`                         | Esconde a janela. A sessão continua rodando                                                                                                                                          |
+| `focus`                        | Mostra e foca a janela; com ela em foco, esconde. Sem abas, cria a aba 1                                                                                                             |
+| `new`                          | Cria uma aba nova, com o menor número livre, na pasta atual do Neovim (`:pwd`)                                                                                                       |
+| `tab <n>`                      | Ativa a aba `n` e mostra a janela                                                                                                                                                    |
+| `tab-next`, `tab-prev`         | Ativam a aba seguinte ou a anterior (dão a volta)                                                                                                                                    |
+| `tab-close [n]`                | Encerra a aba `n`, ou a ativa sem número: rejeita os diffs dela, encerra o processo e remove o lock file. Não pede confirmação                                                       |
+| `tab-restart <n>`              | Reabre o Claude numa aba encerrada, com o mesmo número e na mesma pasta, retomando a conversa (`--resume`) quando ela é conhecida. Numa aba rodando, só avisa                        |
+| `kill-all`                     | Encerra todas as abas, rejeita todos os diffs e fecha a janela. Não pede confirmação                                                                                                 |
+| `send`                         | Envia a seleção visual (ou os arquivos selecionados na árvore) como @-mention para a aba ativa                                                                                       |
+| `add {arquivo} [início] [fim]` | Adiciona um arquivo (e, opcionalmente, um intervalo de linhas) ao contexto da aba ativa                                                                                              |
+| `tree-add`                     | Adiciona o arquivo (ou os arquivos selecionados) da árvore ao contexto                                                                                                               |
+| `send-text {texto}`            | Digita o texto no terminal da aba ativa e envia. `:Claudinho! send-text {texto}` ou `send-text! {texto}` só insere, sem enviar                                                       |
+| `diff-accept`, `diff-deny`     | Aceita ou rejeita o diff da janela atual                                                                                                                                             |
+| `close-all-diffs`              | Fecha os diffs que o próprio Claudinho abriu, de todas as abas; os pedidos que esperam a ativação de uma aba são rejeitados                                                          |
+| `select-model`                 | Escolhe um modelo (lista `models`). Com uma aba rodando, envia `/model <valor>` a ela, depois da [guarda](#a-guarda-das-teclas); sem abas, cria a aba 1 com `claude --model <valor>` |
+| `select-effort`                | Envia `/effort` à aba ativa, depois da [guarda](#a-guarda-das-teclas), mostra a janela, foca o terminal e deixa o seletor de esforço do Claude aberto. Sem abas, só avisa            |
+| `mode-next`                    | Envia Shift+Tab à aba ativa, depois da [guarda](#a-guarda-das-teclas): o Claude passa ao próximo modo de permissão. Não mostra nem foca a janela. Sem abas, só avisa                 |
 
 `send`, `add` e `tree-add` sem nenhuma aba criam a aba 1 e entregam o @-mention quando ela conectar. Com a aba ativa encerrada, eles respondem `Claude <n> has exited; run :Claudinho tab-restart <n>` e não enviam nada. Os envios vão só para a aba ativa: as outras não recebem nada do editor.
 
@@ -84,13 +86,74 @@ A winbar da janela é a barra de abas, em todos os layouts: `<n> <título>` para
 - `[exited]`: o processo da aba terminou. A aba continua na barra com a saída final visível, e nenhuma aba fecha sozinha. Use `:Claudinho tab-restart <n>` para reabri-la ou `:Claudinho tab-close <n>` para tirá-la.
 - Grupos de destaque (só definem o padrão, então você pode sobrescrevê-los): `ClaudinhoTabActive` (liga a `TabLineSel`), `ClaudinhoTab` (`TabLine`), `ClaudinhoTabMark` (`WarningMsg`), `ClaudinhoTabExited` (`Comment`), `ClaudinhoTabNew` (`TabLine`) e `ClaudinhoTabFill` (`TabLineFill`).
 
-A statusline da janela mostra o status da aba ativa, desenhado pelo Neovim: modelo com versão, esforço e modo, separados por `·` (por exemplo `Opus 5.5 · high · plan`). Um item sem dado fica fora; sem nenhum dado, a statusline fica vazia. A TUI do Claude não repete o status.
+A statusline da janela mostra o status da aba ativa, desenhado pelo Neovim: modelo com versão, esforço e modo, separados por `·` (por exemplo `Opus 5.5 · high · plan`), e, na ponta direita, os limites de uso da conta (veja [Limites de uso](#limites-de-uso)). Um item sem dado fica fora; sem nenhum dado, a statusline fica vazia. A TUI do Claude não repete o status. Os três itens da esquerda respondem a clique (veja [Cliques](#cliques-na-statusline)).
 
-| Item    | De onde vem                                                                                                                                                                                                                            |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modelo  | Nome do modelo que o Claude informa; a versão, quando falta no nome, sai do id (`claude-opus-5-5` vira `Opus 5.5`)                                                                                                                     |
-| Esforço | `effort.level` informado pelo Claude (`low`, `medium`, `high`, `xhigh`, `max`), como vem                                                                                                                                               |
-| Modo    | `permission_mode` do último hook da sessão: `default` e `manual` mostram `manual`; `plan`, `auto`, `accept edits` (`acceptEdits`), `don't ask` (`dontAsk`) e `bypass permissions` (`bypassPermissions`); outro valor aparece como veio |
+| Item    | De onde vem                                                                                                                                                                                                                                                                                                                                  |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modelo  | Nome do modelo que o Claude informa; a versão, quando falta no nome, sai do id (`claude-opus-5-5` vira `Opus 5.5`)                                                                                                                                                                                                                           |
+| Esforço | `effort.level` informado pelo Claude (`low`, `medium`, `high`, `xhigh`, `max`), como vem                                                                                                                                                                                                                                                     |
+| Modo    | A linha de modo do rodapé da TUI da própria aba, lida a cada atualização da statusline e a cada hook (o hook traz o `permission_mode`): `default` e `manual` mostram `manual`; `plan`, `auto`, `accept edits` (`acceptEdits`), `don't ask` (`dontAsk`) e `bypass permissions` (`bypassPermissions`); outro valor ou rótulo aparece como veio |
+
+### Cliques na statusline
+
+O botão esquerdo nos três itens da esquerda age sobre a aba ativa; o direito e o do meio não fazem nada, e os itens de uso não são clicáveis. Como a statusline só aparece quando o `laststatus` a mostra, o clique vale só então. Com `laststatus=3` e o foco na janela do Claude, o status ocupa só as colunas dessa janela: modelo, esforço e modo na borda esquerda dela, o uso na borda direita, e o resto da linha global fica em branco. Um clique na parte em branco não faz nada (e tira o modo terminal, como qualquer clique fora de uma região).
+
+| Item    | O que o clique faz                                                                                                     |
+| ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Modelo  | Abre a escolha de modelo, o mesmo que `:Claudinho select-model`                                                        |
+| Esforço | O mesmo que `:Claudinho select-effort`: envia `/effort`, foca o terminal e deixa o seletor do Claude aberto            |
+| Modo    | O mesmo que `:Claudinho mode-next`: o Claude passa ao próximo modo; o status muda quando o Claude confirma o novo modo |
+
+O clique tira o Neovim do modo terminal. O plugin devolve o modo depois da ação: sempre no clique no modo, e nos outros dois quando a ação não abriu a escolha nem enviou o `/effort` (por exemplo, quando a guarda recusou). Os três cliques passam pela [guarda](#a-guarda-das-teclas) e mostram a mesma resposta dos subcomandos.
+
+### Limites de uso
+
+Na ponta direita da statusline ficam os limites da conta, no formato `5h 23% (14:30) · 7d 41% (Mon 09:00)`: o uso da janela de 5 horas e da semanal, com a hora em que cada uma zera, no fuso do Neovim. O plugin só mostra o que o Claude informa; ele não calcula nada.
+
+| Quando a janela zera               | Formato           | Exemplo       |
+| ---------------------------------- | ----------------- | ------------- |
+| Hoje                               | `HH:MM`           | `14:30`       |
+| Em 1 a 6 dias (data de calendário) | `<Ddd> HH:MM`     | `Mon 09:00`   |
+| Em 7 dias ou mais                  | `<Mmm> <D> HH:MM` | `Dec 3 09:00` |
+
+Os nomes dos dias e dos meses saem sempre em inglês, qualquer que seja o locale. Uma janela sem hora válida aparece só com a porcentagem (`5h 23%`). Um item some até 1 s depois de a janela zerar, também depois de suspender o computador.
+
+- **Cores.** Do `80%` em diante o item (só ele, não o separador) usa o grupo `ClaudinhoUsageWarn`; do `95%` em diante, `ClaudinhoUsageError`. O limite vale sobre a porcentagem já arredondada. Os grupos ligam a `DiagnosticWarn` e `DiagnosticError` e só definem o padrão, então você pode sobrescrevê-los, inclusive num `ColorScheme` próprio:
+
+```lua
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    vim.api.nvim_set_hl(0, "ClaudinhoUsageWarn", { fg = "#e0af68" })
+    vim.api.nvim_set_hl(0, "ClaudinhoUsageError", { fg = "#f7768e", bold = true })
+  end,
+})
+```
+
+- **Janela estreita.** Se o status e o uso não cabem juntos, o uso perde as horas primeiro, depois o `7d`, depois o `5h`. O lado esquerdo nunca é cortado por causa do uso. A conta usa a largura da janela do Claude, também com `laststatus=3`; com o padrão de 0.40, o status inteiro cabe a partir de cerca de 155 colunas de tela.
+- **Um valor para todas as abas.** O uso é da conta, não da aba: vale o dado mais recente, de qualquer aba, e ele fica só em memória. Valores fora do intervalo (porcentagem acima de 1000, hora de reset fora de uma faixa plausível) são ignorados; `spend_limit` não aparece.
+- **Quem recebe.** O Claude só informa os limites a assinantes do claude.ai (Pro, Max e Ultra), e só depois do primeiro dado da conta na sessão. Sem isso, a ponta direita fica vazia. O `statusLine` do seu `~/.claude/settings.json` não roda nas abas do plugin (a do plugin o sobrepõe); o uso de 5 horas e semanal vem do plugin.
+
+### A guarda das teclas
+
+`select-effort`, `mode-next`, `select-model` e os cliques mandam teclas à TUI do Claude. Antes, o plugin lê a tela da aba (mesmo com a janela escondida) e só envia quando ela é a esperada. O que ele espera ver:
+
+- O campo de prompt à vista: uma linha que começa com `❯` e um espaço inseparável, entre duas linhas de `─`. Um diálogo (permissão, aprovação de plano, confiança da pasta) ou um seletor (`/model`, `/effort`, `/config`) esconde esse campo, e a guarda recusa.
+- Para `select-effort` e `select-model`, o prompt vazio ou com exatamente uma linha de texto, digitada ou sugestão cinza do Claude (a tela não diz a cor). Sempre que o prompt tem exatamente uma linha, vazia ou com texto, o plugin envia Ctrl-E e Ctrl-U no mesmo envio do `/effort` ou do `/model`; numa linha vazia isso não tem efeito, e o Ctrl-Y ainda devolve um texto apagado antes (a linha digitada inclusive), e o Claude mostra a dica. O `select-model` só apaga quando um modelo é escolhido, então cancelar não apaga nada. O `mode-next` (Shift+Tab) nunca apaga e aceita texto no prompt.
+- Com o modo vim do prompt do Claude ligado (`editorMode: "vim"`), `select-effort` e `select-model` exigem o marcador `-- INSERT --` no rodapé do Claude. Sem ele (modo NORMAL, o instante logo após um Esc, ou o indicador do modo vim escondido) recusam com a resposta do vim. O `mode-next` não é afetado.
+
+Quando recusa, nada é enviado e sai uma resposta (sempre visível, com `<n>` o número da aba):
+
+| Situação                                                                  | Resposta                                                                     |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Diálogo ou seletor aberto, ou tela não reconhecida                        | `Claude <n>: finish the open prompt in Claude first`                         |
+| Duas ou mais linhas (em branco ou não) ou marcador `[Image #N]` no prompt | `Claude <n>: clear the prompt first (only a single line is cleared for you)` |
+| Modo vim do prompt fora do INSERT                                         | `Claude <n>: switch the Claude prompt to insert mode first`                  |
+
+O `select-model` passa pela guarda antes de abrir a escolha e de novo ao escolher, na aba ativa naquele momento. Ele nunca abre uma segunda escolha enquanto a primeira está aberta. Sem abas, abre a escolha sem guarda e a escolha cria a aba 1 com `--model`.
+
+Uma linha longa que quebra na tela conta como duas linhas e é recusada. O `terminal.prompt_suggestions = false` ainda desliga as sugestões, mas não é mais necessário para os cliques no esforço e no modelo. Veja a [configuração](#configuração).
+
+A checagem e o envio acontecem no mesmo passo, sem nada entre eles, mas a TUI pode abrir um diálogo entre o último desenho dela e a chegada das teclas: essa janela de um redraw é um risco residual (veja [Limitações](#limitações)).
 
 Para obter isso, cada aba inicia com `claude --settings <arquivo>`, um arquivo temporário gerado só para ela, com a statusline e três hooks (`SessionStart`, `UserPromptSubmit` e `Stop`) que repassam os dados ao Neovim. Os hooks só observam: nunca bloqueiam nada. Seus settings de usuário e de projeto continuam valendo, e os hooks do plugin se somam aos seus; só a `statusLine` é sobreposta. O plugin nunca escreve em `~/.claude/settings.json`, em `~/.claude.json` nem em `.claude/` do projeto, e apaga o arquivo da aba quando ela fecha.
 
@@ -102,8 +165,8 @@ Sair do Neovim equivale a `kill-all`, sem perguntas: os diffs pendentes são rej
 
 | Layout   | Onde fica                                                                              | Tamanho (config, padrão)               |
 | -------- | -------------------------------------------------------------------------------------- | -------------------------------------- |
-| `right`  | Split vertical na borda direita, na altura toda, ao lado de todos os splits do editor  | Largura, `window.right.width` = 0.30   |
-| `left`   | Split vertical na borda esquerda, na altura toda, ao lado de todos os splits do editor | Largura, `window.left.width` = 0.30    |
+| `right`  | Split vertical na borda direita, na altura toda, ao lado de todos os splits do editor  | Largura, `window.right.width` = 0.40   |
+| `left`   | Split vertical na borda esquerda, na altura toda, ao lado de todos os splits do editor | Largura, `window.left.width` = 0.40    |
 | `bottom` | Split horizontal na borda de baixo, na largura toda                                    | Altura, `window.bottom.height` = 0.30  |
 | `float`  | Janela flutuante centralizada                                                          | `window.float.width` e `height` = 0.80 |
 | `tab`    | Aba do Neovim própria, com a janela ocupando a aba inteira                             | -                                      |
@@ -134,11 +197,11 @@ require("claudinho").setup({
   window = {
     layout = "right",        -- "right" | "left" | "bottom" | "float" | "tab"
     right = {
-      width = 0.30,          -- fração da largura do editor, em (0, 1)
+      width = 0.40,          -- fração da largura do editor, em (0, 1)
       diff_width = nil,      -- nil ou fração em (0, 1): largura com um diff aberto
     },
     left = {
-      width = 0.30,          -- como right.width, com o layout "left"
+      width = 0.40,          -- como right.width, com o layout "left"
       diff_width = nil,      -- como right.diff_width, com o layout "left"
     },
     bottom = { height = 0.30 },
@@ -170,6 +233,7 @@ require("claudinho").setup({
   terminal = {
     auto_insert = true,        -- entra em modo terminal ao focar uma aba rodando
     fix_streamed_paste = "auto", -- true | false | "auto"
+    prompt_suggestions = true,   -- false inicia as abas sem as sugestões de prompt do Claude
   },
 })
 ```
@@ -180,7 +244,8 @@ Notas:
 - O Claude sempre roda no terminal do Neovim, na janela de `window.layout`. Não há outros providers de terminal.
 - Uma aba nova inicia sempre na pasta atual do Neovim (`:pwd`, a da janela atual). Nenhuma opção muda isso.
 - `terminal_cmd` pode ter argumentos (`"claude --verbose"`); o primeiro termo precisa ser um executável, senão a aba não é criada e sai um erro.
-- `terminal.auto_insert` e `terminal.fix_streamed_paste` são as únicas chaves de `terminal`; elas são lidas como vierem, sem entrar nos defaults.
+- `terminal.auto_insert` e `terminal.fix_streamed_paste` são lidas como vierem, sem entrar nos defaults; `terminal.prompt_suggestions` é a única de `terminal` com padrão (`true`).
+- `terminal.prompt_suggestions`: com `true`, o plugin não mexe nas sugestões de prompt do Claude (o exemplo cinza do início e as sugestões depois das respostas, como sempre; valem seus settings, o `/config` e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION`). Com `false`, as abas do plugin iniciam sem sugestões: o plugin põe `promptSuggestionEnabled = false` no arquivo de settings da aba e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` no ambiente dela, isso só tira o texto cinza do prompt; os cliques no esforço e no modelo não dependem dele (a [guarda](#a-guarda-das-teclas) apaga uma linha). Uma entrada de `config.env` com essa variável vence a opção, e um settings gerenciado que liga as sugestões vence o arquivo. Vale para abas novas e para `tab-restart`. Um valor que não é booleano volta a `true`, com uma mensagem de erro.
 - `diff_opts.auto_resize_terminal` vale para os layouts `right` e `left`: o plugin redimensiona a janela do Claude durante o diff (usando `diff_width`, ou a largura normal) e a devolve ao fechar.
 - Com `vim.g.claudinho_auto_setup = { ... }` definido antes dos arquivos `plugin/`, o Claudinho roda o `setup()` sozinho com essa tabela.
 
@@ -197,6 +262,8 @@ Nenhum atalho é criado por padrão. Com `keymaps = { preset = true }`, o `setup
 | `<leader>a1` a `<leader>a9` | n    | `:Claudinho tab 1` a `:Claudinho tab 9`          |
 | `<leader>ax`                | n    | `:Claudinho tab-close`                           |
 | `<leader>am`                | n    | `:Claudinho select-model`                        |
+| `<leader>ae`                | n    | `:Claudinho select-effort`                       |
+| `<leader>ap`                | n    | `:Claudinho mode-next`                           |
 | `<leader>ab`                | n    | `:Claudinho add %` (o buffer atual)              |
 | `<leader>as`                | x    | `:Claudinho send` (a seleção visual)             |
 | `<leader>aa`, `<leader>ad`  | n    | `:Claudinho diff-accept`, `:Claudinho diff-deny` |
@@ -215,10 +282,14 @@ Os textos saem em inglês, como mensagens do plugin.
 
 ## Limitações
 
-- O modo só aparece depois do primeiro prompt da sessão, e muda no prompt ou no fim de turno seguinte: o Claude não o informa à statusline.
+- O modo vem da linha de modo do rodapé da TUI. Um rótulo que o plugin não conhece aparece como veio. Se uma versão do Claude mudar o formato do rodapé, o status mantém o último modo e a guarda recusa as teclas (`finish the open prompt in Claude first`) até o plugin ser atualizado. Com o modo vim do prompt, o plugin só conhece o modo NORMAL pelo último dado da statusline: uma troca para NORMAL menos de 300 ms antes de uma tecla pode não ser vista pelo status, mas `select-effort` e `select-model` também exigem o marcador `-- INSERT --` na tela, então recusam nesse instante (o lado seguro).
+- O Ctrl-Y devolve a linha apagada só se nada mais foi apagado depois dela.
+- A guarda não elimina a corrida: a TUI pode abrir um diálogo entre o último desenho e a chegada das teclas, e então elas caem no diálogo. A janela é de um redraw.
+- O uso só muda quando uma aba do plugin recebe dados da conta, então o gasto feito fora do Claudinho aparece atrasado. Com contas diferentes em abas diferentes (`/login` numa delas), vale a última que chegou e os números alternam. O `spend_limit` de um gateway não aparece.
+- O `select-model` depende de o seletor do `vim.ui.select` chamar `on_choice(nil)` ao cancelar (o padrão, telescope, fzf-lua, snacks, mini.pick e dressing chamam). Um seletor que não chame deixa a escolha de modelo travada até reiniciar o Neovim.
 - Com a statusline do plugin, a TUI do Claude esconde dicas do rodapé, como `esc to interrupt`.
 - O status fica vazio enquanto a pasta não tem a confiança aceita no Claude, e também com `disableAllHooks` ou `allowManagedHooksOnly` nos settings. As abas funcionam do mesmo jeito, só sem o status.
-- Com `laststatus=3`, a statusline da janela do Claude só aparece quando ela está em foco; com `laststatus=0`, nunca.
+- Com `laststatus=3`, a statusline da janela do Claude só aparece quando ela está em foco, e ocupa só as colunas dela; com `laststatus=0`, nunca.
 - Recarregar os módulos do plugin com abas abertas não é suportado: o estado em memória se perde e as abas antigas só fecham com o Neovim.
 - Com buffers modificados, `:wqa` grava os arquivos e para uma vez com E948, com as abas e os diffs intactos; rode `:wqa` ou `:qa` de novo para sair. `:qa` com buffers modificados dá E37/E162 e mantém as abas; `:qa!` sai e encerra as abas.
 - O token de cada aba fica no ambiente do processo do Claude e dos filhos dele (`CLAUDINHO_TOKEN`), a mesma fronteira do lock file, que o seu usuário já lê.

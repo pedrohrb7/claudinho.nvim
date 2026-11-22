@@ -58,6 +58,7 @@
 -- Terminal configuration
 ---@class ClaudinhoTerminalConfig
 ---@field auto_insert boolean? -- auto-enter terminal mode when the plugin opens/focuses the Claude terminal; false keeps Normal mode + scroll position
+---@field prompt_suggestions boolean? -- false starts the tabs without Claude's prompt suggestions (default true: untouched)
 ---@field fix_streamed_paste boolean|"auto"|nil -- work around Neovim <0.12.2 terminal paste fragmentation (#161); "auto" (default) enables only on affected versions
 
 -- Port range configuration
@@ -131,6 +132,8 @@
 ---@field lock_port integer|nil
 ---@field settings_path string|nil
 ---@field data { session_id?: string, model?: string, effort?: string, mode?: string }
+---@field vim_mode string|nil        -- vim.mode of the last status line JSON ("INSERT", "NORMAL"); nil when Claude's vim mode is off
+---@field screen_gen integer|nil     -- counts the status line POSTs; a delayed screen reading acts only if its gen is current
 ---@field title string|nil           -- clean_title of b:term_title
 ---@field pending_diffs ClaudinhoPendingDiff[]
 ---@field queue ClaudinhoMentionQueue|nil
@@ -162,6 +165,15 @@
 ---@class ClaudinhoRateLimits
 ---@field five_hour ClaudinhoUsageWindow|nil
 ---@field seven_day ClaudinhoUsageWindow|nil
+
+-- Screen of the Claude Code TUI (lua/claudinho/sources/tui_screen.lua)
+---@class ClaudinhoScreen
+---@field prompt "empty"|"text"|nil Nil when the prompt field is not recognized
+---@field rows integer|nil Screen rows of the prompt field (the prompt line plus its continuations); nil without a field
+---@field clearable boolean The prompt is one row of text with no unsafe marker (`M.UNSAFE_MARKERS`)
+---@field vim_insert boolean The footer shows the vim `-- INSERT --` marker
+---@field mode string|nil Mode code (`default`, `plan`, ...) or the unknown label as it came; nil when the screen does not decide
+---@field mode_line boolean Whether a mode line was found
 
 -- Main module state
 ---@class ClaudinhoState

@@ -95,6 +95,26 @@ describe("relay script", function()
     assert.are.same({ kind = "statusline", body = body }, posts[1])
   end)
 
+  it("runs the same status line command from a settings table built with prompt_suggestions = false", function()
+    local settings_module = require("claudinho.session_settings")
+    local default = settings_module.build(vim.v.progpath, relay_path)
+    local off = settings_module.build(vim.v.progpath, relay_path, { prompt_suggestions = false })
+    assert.equals(default.statusLine.command, off.statusLine.command)
+    assert.are.same(default.hooks, off.hooks)
+
+    local body = '{"session_id":"s3","vim":{"mode":"NORMAL"}}'
+    local env = tab_env(instance.port)
+    env.PATH = vim.env.PATH
+    local result = vim
+      .system({ "sh", "-c", off.statusLine.command }, { env = env, clear_env = true, stdin = body, text = true })
+      :wait(5000)
+
+    assert.equals(0, result.code)
+    assert.equals("\n", result.stdout)
+    assert.is_true(wait_for_posts(1))
+    assert.are.same({ kind = "statusline", body = body }, posts[1])
+  end)
+
   it("works with an empty PATH, since it needs only the absolute Neovim binary", function()
     local env = tab_env(instance.port)
     env.PATH = ""

@@ -12,7 +12,7 @@
 --      It asks for the fixture name (an empty answer cancels). To skip the prompt, pass the name through the chunk:
 --        :lua loadfile("scripts/dump_tui_screen.lua")("<name>")
 --      The last 120 lines of the active tab's Claude buffer go to tests/fixtures/tui/<claude version>/<name>.txt;
---      <claude version> comes from `claude --version`. An existing file is never overwritten.
+--      <claude version> comes from `claude --version`. An existing file is overwritten only after a confirmation.
 --   4. Review the file by hand before committing it.
 --
 -- The script only reads the buffer: it sends nothing to the terminal.
@@ -61,8 +61,8 @@ end
 
 local dir = repo_root() .. "/tests/fixtures/tui/" .. version
 local path = dir .. "/" .. name .. ".txt"
-if vim.uv.fs_stat(path) then
-  vim.notify("dump_tui_screen: " .. path .. " exists; refusing to overwrite", vim.log.levels.ERROR)
+if vim.uv.fs_stat(path) and vim.fn.confirm(path .. " exists. Overwrite it?", "&Yes\n&No", 2) ~= 1 then
+  vim.notify("dump_tui_screen: kept " .. path)
   return
 end
 
@@ -71,6 +71,10 @@ local lines = vim.api.nvim_buf_get_lines(buf, math.max(0, count - MAX_LINES), co
 -- The terminal buffer is padded with blank lines below the screen; drop the trailing ones.
 while #lines > 0 and lines[#lines]:match("^%s*$") do
   lines[#lines] = nil
+end
+-- The project bans the em dash (U+2014); fixtures carry "-" in its place.
+for i, line in ipairs(lines) do
+  lines[i] = line:gsub("\226\128\148", "-")
 end
 
 vim.fn.mkdir(dir, "p")

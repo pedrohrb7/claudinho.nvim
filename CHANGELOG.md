@@ -8,6 +8,22 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+### Added
+
+- Clicks on the statusline of the Claude window: the left button on the model opens the model choice, on the effort sends `/effort` and focuses the terminal, and on the mode moves Claude to the next permission mode. Right and middle clicks do nothing. A click that takes Neovim out of terminal mode gives it back; the action runs after the mouse release (or after 500 ms), because the release would take terminal mode away again with `laststatus=3`.
+- `:Claudinho select-effort` (sends `/effort` to the active tab, shows the window and focuses the terminal) and `:Claudinho mode-next` (sends Shift+Tab, the next permission mode, without moving the window or the focus). The `keymaps` preset maps them to `<leader>ae` and `<leader>ap` (22 keys).
+- The usage limits of the account at the right of the statusline: `5h 23% (14:30) · 7d 41% (Mon 09:00)`. The reset time is `HH:MM` today, `<Ddd> HH:MM` in 1 to 6 days and `<Mmm> <D> HH:MM` after that; an item leaves within 1 s after its window resets, also after a suspend. The usage has one value for all tabs (the most recent one), and out-of-range values are ignored. On a narrow window the times go first, then `7d`, then `5h`; the left side is never cut.
+- The highlight groups `ClaudinhoUsageWarn` (from 80%) and `ClaudinhoUsageError` (from 95%), linked to `DiagnosticWarn` and `DiagnosticError`, applied to the usage item only. They only set a default, so a user definition (for example in a `ColorScheme` autocmd) wins.
+- The live permission mode: it is also read from the mode line of the tab's own screen at every statusline update, with rereads at 150, 400 and 1000 ms when the first read does not decide, so a mode switch shows in the status at once and from the first update of a session.
+- `terminal.prompt_suggestions` (default `true`, Claude's prompt suggestions left alone). With `false`, new tabs and `tab-restart` start without them: `promptSuggestionEnabled = false` goes in the tab's settings file and `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` in its environment (a `config.env` entry overrides it).
+- The key guard: `select-effort`, `mode-next`, `select-model` and the clicks read the tab's screen first and send keys only when the prompt field is in view and no dialog or picker is open (and the prompt has at most one row of text, except for `mode-next`, which accepts any; with the vim mode of Claude's prompt on, `select-effort` and `select-model` also need the `-- INSERT --` marker in Claude's footer and refuse without it, in NORMAL mode, right after an Esc or with the indicator hidden; `mode-next` is not affected). Whenever the prompt has exactly one row, empty or with text (typed or a gray suggestion), Ctrl-E and Ctrl-U go in the same write as `/effort` or `/model`; on an empty row they have no effect, and Ctrl-Y still gives back an earlier deleted text; `select-model` clears only when a model is chosen, and `mode-next` never clears. Two or more rows (blank or not; a wrapped line counts as two) and an `[Image #N]` marker are refused with `clear the prompt first (only a single line is cleared for you)`. `terminal.prompt_suggestions = false` is no longer needed for these clicks.
+
+### Changed
+
+- The default `window.right.width` and `window.left.width` go from 0.30 to 0.40, so the full status fits from about 155 screen columns. A value you set does not change.
+- With `laststatus=3` and the focus in the Claude window, the status sits in the columns of that window (model, effort and mode at its left edge, the usage at its right edge, the rest of the global line blank), and the narrow-window order uses the window width. Other `laststatus` values do not change.
+- `select-model` goes through the key guard, on the tab that is active when you pick, and replies instead of sending `/model` over a dialog or a prompt it cannot clear. It never opens a second choice while one is open.
+
 ## [0.2.0] - 2026-11-18
 
 ### Added

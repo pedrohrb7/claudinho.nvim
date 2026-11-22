@@ -17,6 +17,7 @@ describe("commands", function()
     "claudinho.diff",
     "claudinho.logger",
     "claudinho.visual_commands",
+    "claudinho.tui_keys",
   }
   local saved_loaded, restore_list
   local log, state, created
@@ -189,6 +190,14 @@ describe("commands", function()
         table.insert(log, "open_with_model")
       end,
     }
+    package.loaded["claudinho.tui_keys"] = {
+      select_effort = function()
+        table.insert(log, "select_effort")
+      end,
+      mode_next = function()
+        table.insert(log, "mode_next")
+      end,
+    }
     package.loaded["claudinho.visual_commands"] = {
       create_visual_command_wrapper = function(normal, visual)
         state.tree_handlers = { normal = normal, visual = visual }
@@ -289,6 +298,8 @@ describe("commands", function()
         "diff-deny",
         "close-all-diffs",
         "select-model",
+        "select-effort",
+        "mode-next",
       }, commands.SUBCOMMANDS)
     end)
   end)
@@ -717,9 +728,28 @@ describe("commands", function()
     end)
   end)
 
+  describe("select-effort and mode-next", function()
+    it("call the guarded keys of tui_keys and ignore extra arguments", function()
+      run("select-effort")
+      run("mode-next")
+      run("select-effort foo")
+      run("mode-next foo")
+
+      assert.are.same({ "select_effort", "mode_next", "select_effort", "mode_next" }, log)
+    end)
+
+    it("create no tab", function()
+      run("mode-next")
+      run("select-effort")
+
+      assert.are.same({}, state.tabs)
+    end)
+  end)
+
   describe("unknown subcommands", function()
     local valid = "toggle, open, hide, focus, new, tab, tab-next, tab-prev, tab-close, tab-restart, kill-all, "
-      .. "send, add, tree-add, send-text, diff-accept, diff-deny, close-all-diffs, select-model"
+      .. "send, add, tree-add, send-text, diff-accept, diff-deny, close-all-diffs, select-model, "
+      .. "select-effort, mode-next"
 
     it("name the word and list the valid ones", function()
       run("frobnicate")
@@ -752,11 +782,17 @@ describe("commands", function()
         { "tab", "tab-next", "tab-prev", "tab-close", "tab-restart" },
         commands.complete("tab", "Claudinho tab", 13)
       )
-      assert.are.same({ "send", "send-text", "select-model" }, commands.complete("se", "Claudinho se", 12))
+      assert.are.same(
+        { "send", "send-text", "select-model", "select-effort" },
+        commands.complete("se", "Claudinho se", 12)
+      )
     end)
 
     it("completes the first word after a range and a bang", function()
-      assert.are.same({ "send", "send-text", "select-model" }, commands.complete("se", "'<,'>Claudinho! se", 18))
+      assert.are.same(
+        { "send", "send-text", "select-model", "select-effort" },
+        commands.complete("se", "'<,'>Claudinho! se", 18)
+      )
     end)
 
     it("lists the numbers of the tabs there are for tab, tab-close and tab-restart", function()

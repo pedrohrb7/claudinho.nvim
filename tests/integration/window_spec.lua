@@ -123,10 +123,10 @@ describe("window", function()
       end)
     end
 
-    it("right takes floor(columns * 0.30) columns on the far right", function()
+    it("right takes floor(columns * 0.40) columns on the far right", function()
       local first = assert(sessions.new())
       local win = assert(window.win())
-      assert.equals(math.floor(vim.o.columns * 0.30), vim.api.nvim_win_get_width(win))
+      assert.equals(math.floor(vim.o.columns * 0.40), vim.api.nvim_win_get_width(win))
       assert.is_true(vim.wo[win].winfixwidth)
       assert.equals(first.buf, vim.api.nvim_win_get_buf(win))
       assert.equals(win, vim.fn.win_getid(vim.fn.winnr("$")))
@@ -150,7 +150,22 @@ describe("window", function()
       return win
     end
 
-    it("left takes floor(columns * 0.30) columns on column 0, the whole height, beside two editor splits", function()
+    it("right and left keep a width of 0.30 set by the user", function()
+      for _, side in ipairs({ "right", "left" }) do
+        window.teardown()
+        sessions.kill_all()
+        vim.cmd("silent! tabonly | silent! only")
+        layout = side
+        local config = make_config()
+        config.window[side].width = 0.30
+        package.loaded["claudinho"] = { state = { config = config } }
+        assert(sessions.new())
+        local win = assert(window.win())
+        assert.equals(math.floor(vim.o.columns * 0.30), vim.api.nvim_win_get_width(win))
+      end
+    end)
+
+    it("left takes floor(columns * 0.40) columns on column 0, the whole height, beside two editor splits", function()
       layout = "left"
       setup_plugin()
       local first_editor, second_editor = two_editor_splits()
@@ -158,7 +173,7 @@ describe("window", function()
       local win = assert(window.win())
 
       assert.equals(first.buf, vim.api.nvim_win_get_buf(win))
-      assert.equals(math.floor(vim.o.columns * 0.30), vim.api.nvim_win_get_width(win))
+      assert.equals(math.floor(vim.o.columns * 0.40), vim.api.nvim_win_get_width(win))
       assert.is_true(vim.wo[win].winfixwidth)
       local position = vim.api.nvim_win_get_position(win)
       assert.equals(0, position[2])
@@ -282,7 +297,7 @@ describe("window", function()
       assert(sessions.new())
       local win = assert(window.win())
       assert.equals("", vim.api.nvim_win_get_config(win).relative)
-      assert.equals(math.floor(vim.o.columns * 0.30), vim.api.nvim_win_get_width(win))
+      assert.equals(math.floor(vim.o.columns * 0.40), vim.api.nvim_win_get_width(win))
     end)
   end)
 
@@ -643,6 +658,182 @@ describe("window", function()
 
       assert.is_true(window.is_visible())
       assert.equals(editor, vim.api.nvim_get_current_win())
+    end)
+  end)
+
+  describe("status line click, usage groups and left mode", function()
+    local function hl(name)
+      return vim.api.nvim_get_hl(0, { name = name, link = true })
+    end
+
+    before_each(function()
+      _G.ClaudinhoStatusClick = nil
+      vim.cmd("highlight clear ClaudinhoUsageWarn")
+      vim.cmd("highlight clear ClaudinhoUsageError")
+    end)
+
+    after_each(function()
+      _G.ClaudinhoStatusClick = nil
+      pcall(vim.api.nvim_del_augroup_by_name, "UserClaudinhoColors")
+      vim.cmd("highlight clear ClaudinhoUsageWarn")
+      vim.cmd("highlight clear ClaudinhoUsageError")
+      vim.cmd("colorscheme default")
+    end)
+
+    it("setup installs the click handler and links the usage groups to the theme", function()
+      window.setup()
+      assert.equals(require("claudinho.ui.status").click, _G.ClaudinhoStatusClick)
+      assert.equals("DiagnosticWarn", hl("ClaudinhoUsageWarn").link)
+      assert.equals("DiagnosticError", hl("ClaudinhoUsageError").link)
+    end)
+
+    it("keeps a group the user defined before the setup", function()
+      vim.api.nvim_set_hl(0, "ClaudinhoUsageWarn", { fg = 255 })
+      window.setup()
+      assert.equals(255, hl("ClaudinhoUsageWarn").fg)
+      assert.is_nil(hl("ClaudinhoUsageWarn").link)
+    end)
+
+    it("keeps a group the user defined after the setup", function()
+      window.setup()
+      vim.api.nvim_set_hl(0, "ClaudinhoUsageError", { fg = 65280 })
+      assert.equals(65280, hl("ClaudinhoUsageError").fg)
+    end)
+
+    it("keeps the user's own definition made in a ColorScheme autocmd, whatever the autocmd order", function()
+      local user = vim.api.nvim_create_augroup("UserClaudinhoColors", { clear = true })
+      vim.api.nvim_create_autocmd("ColorScheme", {
+        group = user,
+        callback = function()
+          vim.api.nvim_set_hl(0, "ClaudinhoUsageWarn", { fg = 255 })
+        end,
+      })
+      window.setup()
+      vim.cmd("colorscheme default")
+      assert.equals(255, hl("ClaudinhoUsageWarn").fg)
+      assert.equals("DiagnosticError", hl("ClaudinhoUsageError").link)
+    end)
+
+    it("keeps a definition the user made after the colorscheme", function()
+      window.setup()
+      vim.cmd("colorscheme default")
+      vim.api.nvim_set_hl(0, "ClaudinhoUsageWarn", { fg = 255 })
+      assert.equals(255, hl("ClaudinhoUsageWarn").fg)
+    end)
+
+    it("follows DiagnosticWarn and DiagnosticError again after a colorscheme", function()
+      window.setup()
+      vim.cmd("colorscheme default")
+      assert.equals("DiagnosticWarn", hl("ClaudinhoUsageWarn").link)
+      assert.equals("DiagnosticError", hl("ClaudinhoUsageError").link)
+    end)
+
+    it("records the mode an insert exit left and clears it at the end of the step", function()
+      local status = require("claudinho.ui.status")
+      window.setup()
+      vim.cmd("enew")
+      local seen = {}
+      local user = vim.api.nvim_create_augroup("UserClaudinhoColors", { clear = true })
+      vim.api.nvim_create_autocmd("ModeChanged", {
+        group = user,
+        pattern = "i:n",
+        callback = function()
+          seen[#seen + 1] = status.left_mode
+        end,
+      })
+      vim.api.nvim_feedkeys(vim.keycode("i<Esc>"), "x", false)
+      assert.same({ "i" }, seen)
+      pause(50)
+      assert.is_nil(status.left_mode)
+    end)
+
+    it("teardown removes the new autocmds", function()
+      window.setup()
+      local group = vim.api.nvim_get_autocmds({ group = "ClaudinhoWindow", event = "ModeChanged" })
+      assert.equals(2, #group)
+      window.teardown()
+      assert.is_false(pcall(vim.api.nvim_get_autocmds, { group = "ClaudinhoWindow" }))
+      assert.is_nil(require("claudinho.ui.status").left_mode)
+    end)
+
+    it("setup twice leaves one ModeChanged autocmd per pattern", function()
+      window.setup()
+      window.setup()
+      assert.equals(2, #vim.api.nvim_get_autocmds({ group = "ClaudinhoWindow", event = "ModeChanged" }))
+    end)
+
+    describe("redraw of the status in the band of the window", function()
+      local real_redraw, redraws, saved_laststatus
+
+      before_each(function()
+        saved_laststatus = vim.o.laststatus
+        real_redraw, redraws = vim.api.nvim__redraw, {}
+        vim.api.nvim__redraw = function(opts)
+          redraws[#redraws + 1] = opts.win
+        end
+      end)
+
+      after_each(function()
+        vim.api.nvim__redraw = real_redraw
+        vim.o.laststatus = saved_laststatus
+      end)
+
+      local function open_claude()
+        assert(sessions.new())
+        local win = assert(window.win())
+        vim.api.nvim_set_current_win(win)
+        redraws = {}
+        return win
+      end
+
+      it("redraws on WinResized with laststatus=3 and the focus in the Claude window", function()
+        local win = open_claude()
+        vim.o.laststatus = 3
+        vim.api.nvim_exec_autocmds("WinResized", { modeline = false })
+        assert.same({ win }, redraws)
+      end)
+
+      it("redraws on VimResized with laststatus=3 and the focus in the Claude window", function()
+        local win = open_claude()
+        vim.o.laststatus = 3
+        vim.api.nvim_exec_autocmds("VimResized", { modeline = false })
+        assert.same({ win }, redraws)
+      end)
+
+      it("does not redraw on WinResized or VimResized with laststatus=2", function()
+        open_claude()
+        vim.o.laststatus = 2
+        vim.api.nvim_exec_autocmds("WinResized", { modeline = false })
+        vim.api.nvim_exec_autocmds("VimResized", { modeline = false })
+        assert.same({}, redraws)
+      end)
+
+      it("does not redraw with the focus outside the Claude window", function()
+        local win = open_claude()
+        vim.o.laststatus = 3
+        for _, other in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          if other ~= win then
+            vim.api.nvim_set_current_win(other)
+          end
+        end
+        redraws = {}
+        vim.api.nvim_exec_autocmds("WinResized", { modeline = false })
+        assert.same({}, redraws)
+      end)
+
+      it("teardown removes the WinResized autocmd", function()
+        window.setup()
+        assert.equals(1, #vim.api.nvim_get_autocmds({ group = "ClaudinhoWindow", event = "WinResized" }))
+        window.teardown()
+        assert.is_false(pcall(vim.api.nvim_get_autocmds, { group = "ClaudinhoWindow" }))
+      end)
+    end)
+
+    it("refresh without a visible window draws nothing and does not fail", function()
+      assert.has_no.errors(function()
+        window.refresh()
+      end)
+      assert.is_false(window.is_visible())
     end)
   end)
 

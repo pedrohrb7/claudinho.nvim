@@ -199,6 +199,17 @@ local function redraw(win)
   end
 end
 
+---With `laststatus=3` the status draws in the columns of the Claude window: draw it again after a resize.
+local function redraw_band()
+  if vim.o.laststatus ~= 3 then
+    return
+  end
+  local win = valid_win()
+  if win and win == vim.api.nvim_get_current_win() then
+    redraw(win)
+  end
+end
+
 ---@param win integer
 ---@return boolean
 local function is_float(win)
@@ -477,7 +488,7 @@ local function has_other_window(current)
   return false
 end
 
----Link the tab bar groups, install the click handler and register the autocmds, once. `show` and `refresh` call it, so
+---Link the tab bar and status groups, install the click handlers and register the autocmds, once. `show` and `refresh` call it, so
 ---the title of a tab is followed from the moment its session exists.
 function M.setup()
   if ready then
@@ -487,6 +498,9 @@ function M.setup()
   local tabbar = require("claudinho.ui.tabbar")
   tabbar.setup_highlights()
   tabbar.install_click_handler()
+  local status = require("claudinho.ui.status")
+  status.setup_highlights()
+  status.install_click_handler()
 
   local group = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   -- A colorscheme that clears the highlights drops the default links.
@@ -494,13 +508,37 @@ function M.setup()
     group = group,
     callback = function()
       tabbar.setup_highlights()
+      status.setup_highlights()
+    end,
+  })
+  -- The mode a click took away (terminal or insert) is known for the rest of that input step only (F14).
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    pattern = { "t:*", "i:*" },
+    callback = function()
+      local old = vim.v.event and vim.v.event.old_mode
+      if old ~= "t" and old ~= "i" then
+        return
+      end
+      status.left_mode = old
+      vim.schedule(function()
+        if status.left_mode == old then
+          status.left_mode = nil
+        end
+      end)
     end,
   })
   vim.api.nvim_create_autocmd("VimResized", {
     group = group,
     callback = function()
       M.resize()
+      redraw_band()
     end,
+  })
+  -- Any window that changes size can move the Claude window, and with `laststatus=3` the status sits in its columns.
+  vim.api.nvim_create_autocmd("WinResized", {
+    group = group,
+    callback = redraw_band,
   })
   vim.api.nvim_create_autocmd("WinNew", {
     group = group,
@@ -549,6 +587,7 @@ end
 function M.teardown()
   pcall(vim.api.nvim_del_augroup_by_name, AUGROUP)
   ready = false
+  require("claudinho.ui.status").left_mode = nil
   M.state = { win = nil, tabpage = nil, hidden_by_diff = false }
 end
 

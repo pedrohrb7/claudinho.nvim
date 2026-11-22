@@ -1,0 +1,36 @@
+  Fora dos jogos, Lua se espalhou por áreas muito diversas. O Adobe Photoshop Lightroom tem boa
+  parte da interface escrita em Lua. O Redis adotou Lua para scripts executados no servidor, o Nginx
+  ganhou o OpenResty, o Wireshark usa Lua para dissectors e o Nmap para seus scripts de varredura.
+  A Wikipédia passou a usar Lua em suas predefinições por meio da extensão Scribunto. O Roblox criou
+  o Luau, um dialeto derivado de Lua com tipagem gradual, usado por milhões de criadores. O Neovim,
+  a partir da versão 0.5, fez de Lua a linguagem principal de configuração e plugins. Frameworks
+  como LÖVE e Defold também popularizaram a linguagem no desenvolvimento de jogos independentes.
+
+  Mais de três décadas depois de sua criação, Lua continua sendo desenvolvida na PUC-Rio pela mesma
+  equipe original, com um ritmo de evolução cuidadoso e conservador. O interpretador de referência
+  continua pequeno, escrito em C ANSI portável e capaz de rodar de servidores a microcontroladores.
+  A comunidade se reúne em eventos como o Lua Workshop, realizado desde 2005. Lua é provavelmente a
+  linguagem de programação brasileira de maior impacto mundial, e sua trajetória mostra como uma
+  solução nascida de uma necessidade local, em um contexto de restrições, pode se tornar uma
+  ferramenta usada no mundo inteiro.
+
+✻ Baked for 46s · done 10:45
+
+❯ o que tem em a.lua?                                                                               
+
+  Listed 1 directory 
+
+● O a.lua (6 bytes) tem só uma linha:
+
+  x = 1
+
+  Ela atribui o valor 1 à variável global x. É global porque não tem local na frente. Além dele, só
+  existe o diretório .git na pasta.
+
+✻ Churned for 4s · done 10:45
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ torna o x local
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)

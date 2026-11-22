@@ -150,3 +150,45 @@ describe("The usage value", function()
     assert.equals(2, #timers)
   end)
 end)
+
+describe("The usage wall clock", function()
+  local usage, saved_uv
+
+  before_each(function()
+    saved_uv = vim.uv
+    vim.uv = {}
+    package.loaded["claudinho.usage"] = nil
+    usage = require("claudinho.usage")
+  end)
+
+  after_each(function()
+    vim.uv = saved_uv
+    package.loaded["claudinho.usage"] = nil
+  end)
+
+  it("uses clock_gettime when it exists", function()
+    vim.uv.clock_gettime = function()
+      return { sec = 100, nsec = 500000000 }
+    end
+    vim.uv.gettimeofday = function()
+      return 1, 0
+    end
+    assert.equals(100.5, usage.now())
+  end)
+
+  it("falls back to gettimeofday when clock_gettime is missing", function()
+    vim.uv.clock_gettime = nil
+    vim.uv.gettimeofday = function()
+      return 200, 250000
+    end
+    assert.equals(200.25, usage.now())
+  end)
+
+  it("falls back to os.time when neither exists", function()
+    vim.uv.clock_gettime = nil
+    vim.uv.gettimeofday = nil
+    local before = os.time()
+    local value = usage.now()
+    assert.is_true(value >= before and value <= os.time())
+  end)
+end)

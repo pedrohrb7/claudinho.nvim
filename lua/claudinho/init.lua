@@ -202,29 +202,50 @@ function M.setup(opts)
   return M
 end
 
+--- True while the model choice is open: a second call opens no other one.
+local picking = false
+
 ---Choose a model from `config.models` and use it: `/model <value>` for the running active tab, a new tab started with
----`--model <value>` without tabs. The active tab having exited, nothing is done and the reply says so.
+---`--model <value>` without tabs. The active tab having exited, or its screen not ready (a dialog, two or more rows of
+---text on the prompt), nothing is opened and the reply says so. A single row of text does not refuse, and nothing is
+---cleared when the choice opens: `send_model` clears it, from the screen at the moment of the choice (Ctrl-E, Ctrl-U,
+---then the command), so cancelling deletes nothing.
+---@return boolean opened True when the choice is open; false when nothing was opened (no models, a refusal, a choice
+---  already open, or `vim.ui.select` failing).
 function M.open_with_model()
   local sessions = require("claudinho.sessions")
   local models = M.state.config.models
 
   if not models or #models == 0 then
     logger.error("command", "No models configured for selection")
-    return
+    return false
   end
 
   local active = sessions.active()
   if active and active.state ~= "running" then
     require("claudinho.notify").reply(sessions.exited_message(active))
-    return
+    return false
+  end
+  if active then
+    local ok, reply = require("claudinho.tui_keys").ready(active, true)
+    if not ok then
+      require("claudinho.notify").reply(reply)
+      return false
+    end
   end
 
-  vim.ui.select(models, {
+  if picking then
+    return false
+  end
+  picking = true
+
+  local opened, select_error = pcall(vim.ui.select, models, {
     prompt = "Select Claude model:",
     format_item = function(item)
       return item.name
     end,
   }, function(choice)
+    picking = false
     if not choice then
       return -- User cancelled
     end
@@ -241,9 +262,15 @@ function M.open_with_model()
     elseif tab.state ~= "running" then
       require("claudinho.notify").reply(sessions.exited_message(tab))
     else
-      require("claudinho.terminal").send_to_terminal("/model " .. choice.value)
+      require("claudinho.tui_keys").send_model(choice.value)
     end
   end)
+  if not opened then
+    picking = false
+    logger.error("command", "Model selection failed: " .. tostring(select_error))
+    return false
+  end
+  return true
 end
 
 ---Get version information

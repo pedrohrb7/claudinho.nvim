@@ -27,8 +27,21 @@ local KEYS = { "five_hour", "seven_day" }
 ---Wall clock in seconds with a fraction. Replaceable in tests.
 ---@return number
 function M.now()
-  local t = vim.uv.clock_gettime("realtime")
-  return t.sec + t.nsec / 1e9
+  local uv = vim.uv
+  if uv and type(uv.clock_gettime) == "function" then
+    local ok, t = pcall(uv.clock_gettime, "realtime")
+    if ok and type(t) == "table" then
+      return t.sec + t.nsec / 1e9
+    end
+  end
+  -- Some Neovim builds bundle a luv without `clock_gettime`.
+  if uv and type(uv.gettimeofday) == "function" then
+    local ok, sec, usec = pcall(uv.gettimeofday)
+    if ok and type(sec) == "number" then
+      return sec + (usec or 0) / 1e6
+    end
+  end
+  return os.time()
 end
 
 ---Creates the clock timer. Replaceable in tests.

@@ -220,7 +220,11 @@ describe("unified diff window choice", function()
 
   describe("with window.layout = left", function()
     local function use_left(diff_opts, left)
-      require("claudinho").state.config.window.layout = "left"
+      local state_window = require("claudinho").state.config.window
+      state_window.layout = "left"
+      if left and left.width then
+        state_window.left.width = left.width
+      end
       use(diff_opts, { layout = "left", left = left or {} })
     end
 

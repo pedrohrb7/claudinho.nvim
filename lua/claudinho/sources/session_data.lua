@@ -1,7 +1,7 @@
 ---@brief [[
 --- Reads the JSON that Claude Code sends to the status line command and to the hooks, and keeps only what the plugin
---- shows: the session id, the model, the effort, the usage limits, the vim mode and the permission mode. A field that is missing, has the wrong type
---- or is new never raises an error; what is missing is simply left out.
+--- shows: the session id, the model, the effort, the usage limits, the vim mode and the permission mode. A field that is
+--- missing, has the wrong type or is new never raises an error; what is missing is simply left out.
 ---@brief ]]
 ---@module 'claudinho.sources.session_data'
 local M = {}
@@ -122,15 +122,21 @@ local function finite(value)
   return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
----One usage window, or nil when `used_percentage` is not a finite number >= 0.
+---Largest `used_percentage` kept; a window above it is dropped.
+local MAX_USED = 1000
+
+---Largest `resets_at` kept (epoch seconds, about year 5138); a larger one is dropped, the window stays.
+local MAX_RESETS_AT = 1e11
+
+---One usage window, or nil when `used_percentage` is not a finite number in 0..1000.
 ---@param w any
 ---@return ClaudinhoUsageWindow|nil
 local function usage_window(w)
-  if type(w) ~= "table" or not finite(w.used_percentage) or w.used_percentage < 0 then
+  if type(w) ~= "table" or not finite(w.used_percentage) or w.used_percentage < 0 or w.used_percentage > MAX_USED then
     return nil
   end
   local resets_at = w.resets_at
-  if not finite(resets_at) or resets_at <= 0 then
+  if not finite(resets_at) or resets_at <= 0 or resets_at >= MAX_RESETS_AT then
     resets_at = nil
   end
   return { used = w.used_percentage, resets_at = resets_at }

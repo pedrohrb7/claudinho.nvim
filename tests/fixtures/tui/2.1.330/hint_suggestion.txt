@@ -1,0 +1,6 @@
+                                                  ctrl+y to paste deleted text
+────────────────────────────────────────────────────────────────────────────────
+❯ Try "create a util logging.py that…"
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

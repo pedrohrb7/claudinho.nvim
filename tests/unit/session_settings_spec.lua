@@ -86,6 +86,30 @@ describe("session_settings", function()
       assert.are.same({ "SessionStart", "Stop", "UserPromptSubmit" }, events)
     end)
 
+    it("has exactly statusLine and hooks with prompt_suggestions = true or no option", function()
+      for _, opts in ipairs({ {}, { prompt_suggestions = true } }) do
+        local keys = {}
+        for key in pairs(session_settings.build("/bin/nvim", "/plug/relay.lua", opts)) do
+          table.insert(keys, key)
+        end
+        table.sort(keys)
+        assert.are.same({ "hooks", "statusLine" }, keys)
+      end
+    end)
+
+    it("adds promptSuggestionEnabled = false, and only that, with prompt_suggestions = false", function()
+      local settings = session_settings.build("/bin/nvim", "/plug/relay.lua", { prompt_suggestions = false })
+
+      local keys = {}
+      for key in pairs(settings) do
+        table.insert(keys, key)
+      end
+      table.sort(keys)
+      assert.are.same({ "hooks", "promptSuggestionEnabled", "statusLine" }, keys)
+      assert.is_false(settings.promptSuggestionEnabled)
+      assert.are.same(session_settings.build("/bin/nvim", "/plug/relay.lua").hooks, settings.hooks)
+    end)
+
     it("runs the relay as the status line command", function()
       local settings = session_settings.build("/bin/nvim", "/plug/relay.lua")
 
@@ -146,6 +170,15 @@ describe("session_settings", function()
 
       local expected = session_settings.build("/opt/my nvim/bin/nvim", session_settings.relay_path())
       assert.are.same(expected, calls.encoded)
+    end)
+
+    it("encodes promptSuggestionEnabled = false when the option says so", function()
+      session_settings.write({ number = 1 }, { prompt_suggestions = false })
+
+      local expected =
+        session_settings.build("/opt/my nvim/bin/nvim", session_settings.relay_path(), { prompt_suggestions = false })
+      assert.are.same(expected, calls.encoded)
+      assert.is_false(calls.encoded.promptSuggestionEnabled)
     end)
 
     it("writes nothing outside the temporary folder", function()

@@ -1,7 +1,7 @@
 require("tests.busted_setup")
 
 describe("ui.status", function()
-  local status
+  local status, model_result, effort_result, terminal_window
 
   before_each(function()
     package.loaded["claudinho.ui.status"] = nil
@@ -86,6 +86,14 @@ describe("ui.status", function()
   end)
 
   describe("format_reset", function()
+    it("shows no time for a date os.date cannot make, and nothing raises", function()
+      assert.equals("", status.format_reset(1e17, 1790000000))
+      assert.equals("", status.format_reset(-1e17, 1790000000))
+      local out = status.build({ model = "Opus" }, { five_hour = { used = 5, resets_at = 1e17 } }, 80, 1790000000)
+      assert.is_truthy(out:find("5h 5%%%%", 1))
+      assert.is_nil(out:find("()", 1, true))
+    end)
+
     local ok_ffi, ffi = pcall(require, "ffi")
     local old_tz = os.getenv("TZ")
     local old_locale
@@ -264,6 +272,548 @@ describe("ui.status", function()
       local out = status.build({ model = "Opus 5.5" }, { five_hour = { used = 23 } }, 10, now)
       assert.equals("%1@" .. c .. "@Opus 5.5%X", out)
     end)
+
+    describe("with a band", function()
+      local usage = { five_hour = { used = 23 }, seven_day = { used = 41 } }
+      local both = "5h 23% . 7d 41%"
+
+      -- The visible cells of a statusline text, one character per cell (the separator dot becomes "."): regions,
+      -- groups and `%<` dropped, `%%` is one `%`. A line wider than `columns` is cut at `%<`, as Neovim does: the
+      -- indent stays and `<` takes the first cell after it.
+      local function cells(text, columns)
+        assert.truthy(text:find("%<", 1, true))
+        local plain = text:gsub("%%%d+@[^@]*@", ""):gsub("%%X", ""):gsub("%%%$[^$]*%$", ""):gsub("%%%*", "")
+        plain = plain:gsub("%%<", ""):gsub("%%%%", "%%"):gsub("\xC2\xB7", ".")
+        if #plain > columns then
+          local pad = #plain:match("^ *")
+          plain = plain:sub(1, pad) .. "<" .. plain:sub(#plain - (columns - pad - 1) + 1)
+        end
+        return plain
+      end
+
+      it("indents to the band and ends the usage at its last column (right split)", function()
+        local plain = cells(status.build(data, usage, nil, now, { pad = 70, width = 30, columns = 100 }), 100)
+        assert.equals(100, #plain)
+        assert.equals(string.rep(" ", 70), plain:sub(1, 70))
+        assert.equals("Opus 5.5", plain:sub(71, 78))
+        assert.equals("5h 23%", plain:sub(95))
+      end)
+
+      it("starts at the first cell and ends the usage at the band edge (left split)", function()
+        local plain =
+          cells(status.build({ model = "Opus" }, usage, nil, now, { pad = 0, width = 40, columns = 100 }), 100)
+        assert.equals(100, #plain)
+        assert.equals("Opus", plain:sub(1, 4))
+        assert.equals(both, plain:sub(26, 40))
+        assert.equals(string.rep(" ", 60), plain:sub(41))
+      end)
+
+      it("shows the same visible text as the %= text when the band is the whole line", function()
+        local banded = cells(status.build(data, usage, nil, now, { pad = 0, width = 100, columns = 100 }), 100)
+        assert.equals(100, #banded)
+        assert.equals("Opus 5.5 . high . plan", banded:sub(1, 22))
+        assert.equals(both, banded:sub(86))
+      end)
+
+      it("chooses the variant by the width of the band, not of the line", function()
+        local timed = {
+          five_hour = { used = 23, resets_at = now + 60 },
+          seven_day = { used = 41, resets_at = now + 60 },
+        }
+        local wide = status.build(nil, timed, nil, now, { pad = 0, width = 200, columns = 200 })
+        local narrow = status.build(nil, timed, nil, now, { pad = 150, width = 25, columns = 200 })
+        assert.truthy(wide:find("(", 1, true))
+        assert.is_nil(narrow:find("(", 1, true))
+        assert.truthy(narrow:find("7d 41%%"))
+      end)
+
+      it("ignores the width argument", function()
+        local band = { pad = 10, width = 30, columns = 100 }
+        assert.equals(status.build(data, usage, 5, now, band), status.build(data, usage, 500, now, band))
+      end)
+
+      it("cuts the start of a left side wider than the band, after the indent", function()
+        local out = status.build(data, nil, nil, now, { pad = 10, width = 12, columns = 100 })
+        assert.truthy(out:find("^" .. string.rep(" ", 10) .. "%%<%%1@"))
+        local plain = cells(out, 100)
+        local left = "Opus 5.5 . high . plan"
+        assert.equals(100, #plain)
+        assert.equals(string.rep(" ", 10) .. "<" .. left:sub(-11), plain:sub(1, 22))
+        assert.equals(string.rep(" ", 78), plain:sub(23))
+      end)
+
+      it("never drops the left side for the usage", function()
+        local out = status.build(data, usage, nil, now, { pad = 0, width = 25, columns = 100 })
+        assert.truthy(out:find("@plan%X", 1, true))
+        assert.is_nil(out:find("7d", 1, true))
+      end)
+
+      it("shows only the usage at the right edge of the band without a left side", function()
+        local plain = cells(
+          status.build(nil, { seven_day = { used = 41 } }, nil, now, { pad = 60, width = 30, columns = 100 }),
+          100
+        )
+        assert.equals(100, #plain)
+        assert.equals("7d 41%", plain:sub(85, 90))
+        assert.equals(string.rep(" ", 10), plain:sub(91))
+      end)
+
+      it("is empty without a left side and without usage", function()
+        assert.equals("", status.build(nil, nil, nil, now, { pad = 60, width = 40, columns = 100 }))
+      end)
+
+      it("keeps the indent and the fill outside the click regions", function()
+        local out = status.build(data, usage, nil, now, { pad = 70, width = 40, columns = 100 })
+        local c = "v:lua." .. status.CLICK_FUNC
+        assert.truthy(out:find("^ +%%<%%1@" .. c:gsub("%p", "%%%0") .. "@Opus 5.5%%X"))
+        assert.is_nil(out:find("%%X +%%[%d@]"))
+        assert.truthy(out:find("%%3@[^@]*@plan%%X +5h"))
+      end)
+
+      it("doubles % and colors only the usage item", function()
+        local out = status.build({ model = "100% model" }, { five_hour = { used = 96 } }, nil, now, {
+          pad = 0,
+          width = 60,
+          columns = 100,
+        })
+        assert.truthy(out:find("@100%% model%X", 1, true))
+        assert.truthy(out:find("%$ClaudinhoUsageError$5h 96%%%*", 1, true))
+      end)
+    end)
+  end)
+
+  describe("left_border", function()
+    it("is 1 only for a non-empty 8th item", function()
+      local single = {
+        "\xE2\x94\x8C",
+        "\xE2\x94\x80",
+        "\xE2\x94\x90",
+        "\xE2\x94\x82",
+        "\xE2\x94\x98",
+        "\xE2\x94\x80",
+        "\xE2\x94\x94",
+        "\xE2\x94\x82",
+      }
+      assert.equals(1, status.left_border(single))
+      assert.equals(1, status.left_border({ "", "", "", "", "", "", "", { " ", "FloatShadow" } }))
+    end)
+
+    it("is 0 for anything else", function()
+      assert.equals(0, status.left_border(nil))
+      assert.equals(0, status.left_border("none"))
+      assert.equals(0, status.left_border("single"))
+      assert.equals(0, status.left_border({ "a", "b", "c", "d" }))
+      assert.equals(0, status.left_border({ "", "", "", "", "", "", "", "" }))
+      assert.equals(0, status.left_border({ "", "", "", "", "", "", "", { "", "X" } }))
+    end)
+  end)
+
+  describe("band", function()
+    local saved, saved_columns, windows
+
+    before_each(function()
+      saved = {
+        pos = vim.api.nvim_win_get_position,
+        cfg = vim.api.nvim_win_get_config,
+        width = vim.api.nvim_win_get_width,
+      }
+      saved_columns = vim.o.columns
+      vim.o.columns = 100
+      windows = {}
+      vim.api.nvim_win_get_position = function(win)
+        return { 0, assert(windows[win]).col }
+      end
+      vim.api.nvim_win_get_config = function(win)
+        local w = assert(windows[win])
+        return { relative = w.relative or "", border = w.border }
+      end
+      vim.api.nvim_win_get_width = function(win)
+        return assert(windows[win]).width
+      end
+    end)
+
+    after_each(function()
+      vim.api.nvim_win_get_position = saved.pos
+      vim.api.nvim_win_get_config = saved.cfg
+      vim.api.nvim_win_get_width = saved.width
+      vim.o.columns = saved_columns
+    end)
+
+    local single = { "a", "b", "c", "d", "e", "f", "g", "h" }
+
+    it("starts at the column of a right split", function()
+      windows[1] = { col = 70, width = 30 }
+      assert.same({ pad = 70, width = 30, columns = 100 }, status.band(1))
+    end)
+
+    it("starts at column 0 for a left split", function()
+      windows[1] = { col = 0, width = 40 }
+      assert.same({ pad = 0, width = 40, columns = 100 }, status.band(1))
+    end)
+
+    it("starts at the column of a float without border", function()
+      windows[1] = { col = 20, width = 50, relative = "editor", border = "none" }
+      assert.same({ pad = 20, width = 50, columns = 100 }, status.band(1))
+    end)
+
+    it("skips the left border of a float", function()
+      windows[1] = { col = 20, width = 50, relative = "editor", border = single }
+      assert.same({ pad = 21, width = 50, columns = 100 }, status.band(1))
+    end)
+
+    it("does not skip an empty left border (shadow)", function()
+      windows[1] = { col = 20, width = 50, relative = "editor", border = { "", "", "", "", "", "", "", "" } }
+      assert.equals(20, status.band(1).pad)
+    end)
+
+    it("limits a float that goes past the screen", function()
+      windows[1] = { col = 80, width = 60, relative = "editor", border = "none" }
+      assert.same({ pad = 80, width = 20, columns = 100 }, status.band(1))
+    end)
+
+    it("keeps one cell when the window starts at or past the last column", function()
+      windows[1] = { col = 100, width = 30, relative = "editor", border = single }
+      assert.same({ pad = 99, width = 1, columns = 100 }, status.band(1))
+    end)
+
+    it("gives the whole line when a call fails", function()
+      assert.same({ pad = 0, width = 100, columns = 100 }, status.band(99))
+    end)
+  end)
+
+  describe("after_release", function()
+    local keys, removed, timer, saved, fired
+
+    before_each(function()
+      keys, removed, fired = nil, {}, 0
+      timer = { stopped = false, closed = false }
+      function timer:start(ms, repeat_ms, cb)
+        self.ms, self.repeat_ms, self.cb = ms, repeat_ms, cb
+      end
+      function timer:stop()
+        self.stopped = true
+      end
+      function timer:close()
+        self.closed = true
+      end
+      saved = {
+        on_key = vim.on_key,
+        keytrans = vim.fn.keytrans,
+        schedule = vim.schedule,
+        new_timer = status.new_timer,
+      }
+      vim.on_key = function(fn, ns)
+        if fn then
+          keys = fn
+          return 77
+        end
+        table.insert(removed, ns)
+      end
+      vim.fn.keytrans = function(k)
+        return k
+      end
+      vim.schedule = function(fn)
+        fn()
+      end
+      status.new_timer = function()
+        return timer
+      end
+    end)
+
+    after_each(function()
+      vim.on_key = saved.on_key
+      vim.fn.keytrans = saved.keytrans
+      vim.schedule = saved.schedule
+      status.new_timer = saved.new_timer
+    end)
+
+    local function arm()
+      status.after_release(function()
+        fired = fired + 1
+      end)
+    end
+
+    it("waits for the release and does not act on other keys", function()
+      arm()
+      assert.equals(0, fired)
+      assert.equals(status.RELEASE_TIMEOUT_MS, timer.ms)
+      keys("<LeftMouse>", "<LeftMouse>")
+      keys("x", "x")
+      assert.equals(0, fired)
+    end)
+
+    it("acts once the release arrives, and removes the listener and the timer", function()
+      arm()
+      keys("<LeftRelease>", "<LeftRelease>")
+      assert.equals(1, fired)
+      assert.same({ 77 }, removed)
+      assert.is_true(timer.stopped)
+      assert.is_true(timer.closed)
+    end)
+
+    it("acts when the timeout runs out without a release, and cleans up", function()
+      arm()
+      timer.cb()
+      assert.equals(1, fired)
+      assert.same({ 77 }, removed)
+      assert.is_true(timer.closed)
+    end)
+
+    describe("a slow click, held past the timeout", function()
+      local late
+
+      local function arm_late()
+        late = 0
+        status.after_release(function()
+          fired = fired + 1
+        end, function()
+          late = late + 1
+        end)
+      end
+
+      it("acts on the timeout, keeps the listener, and runs only on_late on the release", function()
+        arm_late()
+        timer.cb()
+        assert.equals(1, fired)
+        assert.same({}, removed)
+        assert.equals(status.LATE_RELEASE_MS, timer.ms)
+        keys("<LeftRelease>", "<LeftRelease>")
+        assert.equals(1, fired)
+        assert.equals(1, late)
+        assert.same({ 77 }, removed)
+        keys("<LeftRelease>", "<LeftRelease>")
+        assert.equals(1, late)
+      end)
+
+      it("drops the listener on any other key, not on a drag, and after the late wait", function()
+        arm_late()
+        timer.cb()
+        keys("<LeftDrag>", "<LeftDrag>")
+        assert.same({}, removed)
+        keys("x", "x")
+        assert.same({ 77 }, removed)
+        keys("<LeftRelease>", "<LeftRelease>")
+        assert.equals(0, late)
+
+        removed = {}
+        arm_late()
+        timer.cb()
+        timer.cb()
+        assert.same({ 77 }, removed)
+        assert.equals(0, late)
+      end)
+    end)
+
+    it("never acts twice, whichever of the release and the timeout comes second", function()
+      arm()
+      keys("<LeftRelease>", "<LeftRelease>")
+      timer.cb()
+      keys("<LeftRelease>", "<LeftRelease>")
+      assert.equals(1, fired)
+
+      fired = 0
+      arm()
+      timer.cb()
+      keys("<LeftRelease>", "<LeftRelease>")
+      assert.equals(1, fired)
+    end)
+  end)
+
+  describe("click", function()
+    local calls, saved
+
+    local function flush_modules()
+      package.loaded["claudinho"] = {
+        open_with_model = function()
+          calls[#calls + 1] = "model"
+          return model_result
+        end,
+      }
+      package.loaded["claudinho.tui_keys"] = {
+        select_effort = function()
+          calls[#calls + 1] = "effort"
+          return effort_result
+        end,
+        mode_next = function()
+          calls[#calls + 1] = "mode"
+          return true
+        end,
+      }
+    end
+
+    before_each(function()
+      calls = {}
+      model_result, effort_result = nil, true
+      saved = {
+        claudinho = package.loaded["claudinho"],
+        keys = package.loaded["claudinho.tui_keys"],
+        feedkeys = vim.api.nvim_feedkeys,
+        buf = vim.api.nvim_win_get_buf,
+        opt = vim.api.nvim_get_option_value,
+        cmd = vim.cmd,
+        after_release = status.after_release,
+      }
+      -- The release wait has its own cases below: here the action runs at once.
+      status.after_release = function(fire)
+        fire()
+      end
+      vim.api.nvim_feedkeys = function(keys, mode, escape)
+        calls[#calls + 1] = "feedkeys:" .. keys .. ":" .. mode .. ":" .. tostring(escape)
+      end
+      vim.api.nvim_win_get_buf = function()
+        return 1
+      end
+      terminal_window = true
+      vim.api.nvim_get_option_value = function()
+        return terminal_window and "terminal" or ""
+      end
+      vim.cmd = setmetatable({
+        startinsert = function()
+          calls[#calls + 1] = "startinsert"
+        end,
+      }, { __call = function() end })
+      flush_modules()
+    end)
+
+    after_each(function()
+      package.loaded["claudinho"] = saved.claudinho
+      package.loaded["claudinho.tui_keys"] = saved.keys
+      vim.api.nvim_feedkeys = saved.feedkeys
+      vim.api.nvim_win_get_buf = saved.buf
+      vim.api.nvim_get_option_value = saved.opt
+      vim.cmd = saved.cmd
+      status.after_release = saved.after_release
+      status.left_mode = nil
+    end)
+
+    it("installs the handler as the global the regions call", function()
+      _G[status.CLICK_FUNC] = nil
+      status.install_click_handler()
+      assert.equals(status.click, _G[status.CLICK_FUNC])
+      _G[status.CLICK_FUNC] = nil
+    end)
+
+    it("ignores the right and middle buttons and the wheel", function()
+      for _, button in ipairs({ "r", "m", "x" }) do
+        status.click(3, 1, button, "")
+      end
+      assert.same({}, calls)
+    end)
+
+    it("calls the action of the region, once per click, double click included", function()
+      status.click(1, 1, "l", "")
+      status.click(2, 1, "l", "")
+      status.click(3, 1, "l", "")
+      status.click(3, 2, "l", "")
+      assert.same({ "model", "effort", "mode", "mode" }, calls)
+    end)
+
+    it("does nothing for an unknown region", function()
+      status.click(0, 1, "l", "")
+      status.click(9, 1, "l", "")
+      assert.same({}, calls)
+    end)
+
+    it("gives the terminal mode back after the mode click, only when the click took it away", function()
+      status.left_mode = "t"
+      status.click(3, 1, "l", "")
+      assert.same({ "mode", "startinsert" }, calls)
+
+      calls = {}
+      status.left_mode = nil
+      status.click(3, 1, "l", "")
+      assert.same({ "mode" }, calls)
+    end)
+
+    it("does not enter terminal mode when the window no longer shows a terminal", function()
+      terminal_window = false
+      status.left_mode = "t"
+      status.click(3, 1, "l", "")
+      assert.same({ "mode" }, calls)
+    end)
+
+    it("gives insert mode back with gi", function()
+      status.left_mode = "i"
+      status.click(3, 1, "l", "")
+      assert.same({ "mode", "feedkeys:gi:n:false" }, calls)
+    end)
+
+    it("restores the mode when the effort action did not send", function()
+      effort_result = false
+      status.left_mode = "t"
+      status.click(2, 1, "l", "")
+      assert.same({ "effort", "startinsert" }, calls)
+    end)
+
+    it("leaves the mode alone when the effort window took the input", function()
+      status.left_mode = "t"
+      status.click(2, 1, "l", "")
+      assert.same({ "effort" }, calls)
+    end)
+
+    it("leaves the mode alone after the model choice opens, restores it when the choice refused with false", function()
+      status.left_mode = "t"
+      status.click(1, 1, "l", "")
+      assert.same({ "model" }, calls)
+
+      calls = {}
+      model_result = false
+      status.click(1, 1, "l", "")
+      assert.same({ "model", "startinsert" }, calls)
+    end)
+
+    it("gives the terminal mode back again on the late release, never repeating the action", function()
+      local fire, late
+      local saved_mode = vim.api.nvim_get_mode
+      status.after_release = function(f, on_late)
+        fire, late = f, on_late
+      end
+      status.left_mode = "t"
+      status.click(3, 1, "l", "")
+      fire()
+      assert.same({ "mode", "startinsert" }, calls)
+
+      calls = {}
+      vim.api.nvim_get_mode = function()
+        return { mode = "nt" }
+      end
+      late()
+      assert.same({ "startinsert" }, calls)
+
+      calls = {}
+      vim.api.nvim_get_mode = function()
+        return { mode = "t" }
+      end
+      late()
+      assert.same({}, calls)
+      vim.api.nvim_get_mode = saved_mode
+    end)
+
+    it("does nothing on the late release when the action took the input over", function()
+      local fire, late
+      status.after_release = function(f, on_late)
+        fire, late = f, on_late
+      end
+      status.left_mode = "t"
+      status.click(2, 1, "l", "")
+      fire()
+      calls = {}
+      late()
+      assert.same({}, calls)
+    end)
+
+    it("reads the mode when the click arrives, not when the action runs", function()
+      local waiting
+      status.after_release = function(fire)
+        waiting = fire
+      end
+      status.left_mode = "t"
+      status.click(3, 1, "l", "")
+      status.left_mode = nil
+      assert.same({}, calls)
+      waiting()
+      assert.same({ "mode", "startinsert" }, calls)
+    end)
   end)
 
   describe("setup_highlights", function()
@@ -327,6 +877,65 @@ describe("ui.status", function()
         end,
       }
       assert.equals("", status.render())
+    end)
+    describe("with laststatus", function()
+      local saved, saved_laststatus, saved_columns, winid
+
+      before_each(function()
+        saved = {
+          pos = vim.api.nvim_win_get_position,
+          width = vim.api.nvim_win_get_width,
+          cfg = vim.api.nvim_win_get_config,
+        }
+        saved_laststatus, saved_columns, winid = vim.o.laststatus, vim.o.columns, vim.g.statusline_winid
+        vim.o.columns = 100
+        vim.g.statusline_winid = 1000
+        vim.api.nvim_win_get_position = function()
+          return { 0, 70 }
+        end
+        vim.api.nvim_win_get_width = function()
+          return 30
+        end
+        vim.api.nvim_win_get_config = function()
+          return { relative = "" }
+        end
+        package.loaded["claudinho.sessions"] = {
+          active = function()
+            return { data = { model = "Opus", mode = "plan" } }
+          end,
+        }
+        package.loaded["claudinho.usage"] = {
+          now = function()
+            return 0
+          end,
+          windows = function()
+            return { five_hour = { used = 23 } }
+          end,
+        }
+      end)
+
+      after_each(function()
+        vim.api.nvim_win_get_position = saved.pos
+        vim.api.nvim_win_get_width = saved.width
+        vim.api.nvim_win_get_config = saved.cfg
+        vim.o.laststatus, vim.o.columns, vim.g.statusline_winid = saved_laststatus, saved_columns, winid
+      end)
+
+      it("draws in the band of the window being drawn with laststatus=3", function()
+        vim.o.laststatus = 3
+        local out = status.render()
+        assert.truthy(out:find("^" .. string.rep(" ", 70) .. "%%<%%1@"))
+        assert.is_nil(out:find("%=", 1, true))
+      end)
+
+      for _, value in ipairs({ 0, 1, 2 }) do
+        it("keeps the %= text with laststatus=" .. value, function()
+          vim.o.laststatus = value
+          local out = status.render()
+          assert.equals(status.build({ model = "Opus", mode = "plan" }, { five_hour = { used = 23 } }, 30, 0), out)
+          assert.truthy(out:find("%=", 1, true))
+        end)
+      end
     end)
   end)
 end)

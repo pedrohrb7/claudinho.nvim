@@ -1,8 +1,9 @@
 ---@brief [[
 --- The settings file of a session, passed to Claude Code with `--settings`. It holds only `statusLine` and `hooks`
 --- (SessionStart, UserPromptSubmit and Stop), each one running the relay script, which posts the JSON to the server of
---- the tab. The file lives in Neovim's own temporary folder (0700, deleted when Neovim exits) with mode 0600, never in
---- `~/.claude/` or in the project's `.claude/`.
+--- the tab; with `terminal.prompt_suggestions = false` it also holds `promptSuggestionEnabled = false`. The file lives in
+--- Neovim's own temporary folder (0700, deleted when Neovim exits) with mode 0600, never in `~/.claude/` or in the
+--- project's `.claude/`.
 ---@brief ]]
 ---@module 'claudinho.session_settings'
 local M = {}
@@ -24,27 +25,33 @@ end
 ---Build the settings table.
 ---@param progpath string The Neovim binary
 ---@param relay string The relay script
----@return table settings Exactly `statusLine` and `hooks`
-function M.build(progpath, relay)
+---@param opts { prompt_suggestions: boolean|nil }|nil `prompt_suggestions = false` adds `promptSuggestionEnabled`
+---@return table settings Exactly `statusLine` and `hooks`, plus `promptSuggestionEnabled` when the suggestions are off
+function M.build(progpath, relay, opts)
   local base = vim.fn.shellescape(progpath) .. " --clean -l " .. vim.fn.shellescape(relay)
   local hooks = {}
   for _, event in ipairs(M.HOOK_EVENTS) do
     hooks[event] = { { hooks = { { type = "command", command = base .. " hook", async = true } } } }
   end
-  return {
+  local settings = {
     statusLine = { type = "command", command = base .. " statusline" },
     hooks = hooks,
   }
+  if opts and opts.prompt_suggestions == false then
+    settings.promptSuggestionEnabled = false
+  end
+  return settings
 end
 
 ---Write the settings file of a session and record its path in `session.settings_path`.
 ---@param session { number: integer, settings_path: string|nil }
+---@param opts { prompt_suggestions: boolean|nil }|nil See `build`
 ---@return string|nil path
 ---@return string|nil error
-function M.write(session)
+function M.write(session, opts)
   local uv = vim.uv or vim.loop
   local path = vim.fn.tempname() .. ".claudinho-" .. session.number .. ".json"
-  local ok, json = pcall(vim.json.encode, M.build(vim.v.progpath, M.relay_path()))
+  local ok, json = pcall(vim.json.encode, M.build(vim.v.progpath, M.relay_path(), opts))
   if not ok or type(json) ~= "string" then
     return nil, "Failed to encode the session settings: " .. tostring(json)
   end

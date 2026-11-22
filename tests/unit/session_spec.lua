@@ -16,6 +16,8 @@ describe("session", function()
     "claudinho.mention_queue",
     "claudinho.sessions",
     "claudinho.diff",
+    "claudinho.usage",
+    "claudinho.sources.tui_screen",
   }
   local saved_loaded, restore_list
   local log, state, config, sessions_calls, server_opts
@@ -58,8 +60,29 @@ describe("session", function()
       windows = {},
       autocmds = {},
       stopinsert = 0,
+      read_bufs = {},
+      usage_updates = {},
+      deferred = {},
     }
     config = { port_range = { min = 20000, max = 40000 }, env = {} }
+
+    -- The screen reader and the usage value are fakes too; `state.screen` is what the next reading returns.
+    package.loaded["claudinho.sources.tui_screen"] = {
+      read = function(buf)
+        table.insert(log, "screen.read")
+        state.read_bufs[#state.read_bufs + 1] = buf
+        if state.read_raises then
+          error("boom")
+        end
+        return state.screen
+      end,
+    }
+    package.loaded["claudinho.usage"] = {
+      update = function(value)
+        state.usage_updates[#state.usage_updates + 1] = value
+        return state.usage_changed
+      end,
+    }
 
     -- The fake server instance, lock file, settings file and queue.
     local Server = {}
@@ -255,6 +278,9 @@ describe("session", function()
       })
     )
     stub(vim, "env", {})
+    stub(vim, "defer_fn", function(fn, ms)
+      table.insert(state.deferred, { fn = fn, ms = ms })
+    end)
 
     session_module = require("claudinho.session")
   end)
@@ -406,6 +432,36 @@ describe("session", function()
       it("adds the keys of config.env", function()
         session_module.start(session_module.new(1, { env = { MY_KEY = "mine" } }))
         assert.equals("mine", state.jobstart_calls[1].opts.env.MY_KEY)
+      end)
+
+      it("does not set the prompt suggestions variable by default or with prompt_suggestions = true", function()
+        session_module.start(session_module.new(1, { env = {} }))
+        session_module.start(session_module.new(2, { env = {}, terminal = { prompt_suggestions = true } }))
+        assert.is_nil(state.jobstart_calls[1].opts.env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+        assert.is_nil(state.jobstart_calls[2].opts.env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+      end)
+
+      it("turns the prompt suggestions off with prompt_suggestions = false, and config.env wins", function()
+        session_module.start(session_module.new(1, { env = {}, terminal = { prompt_suggestions = false } }))
+        assert.equals("false", state.jobstart_calls[1].opts.env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+        session_module.start(session_module.new(2, {
+          env = { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION = "true" },
+          terminal = { prompt_suggestions = false },
+        }))
+        assert.equals("true", state.jobstart_calls[2].opts.env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+      end)
+
+      it("gives the settings file the option of the config of the session", function()
+        local seen = {}
+        package.loaded["claudinho.session_settings"].write = function(session, opts)
+          table.insert(seen, opts)
+          session.settings_path = "/tmp/nvim.x/0.claudinho-1.json"
+          return session.settings_path
+        end
+        session_module.start(session_module.new(1, { env = {}, terminal = { prompt_suggestions = false } }))
+        session_module.start(session_module.new(2, { env = {} }))
+        assert.is_false(seen[1].prompt_suggestions)
+        assert.is_true(seen[2].prompt_suggestions)
       end)
 
       it("keeps the loopback hosts out of every proxy", function()
@@ -625,6 +681,228 @@ describe("session", function()
       session_module.close(session)
       server_opts.on_post("hook", '{"permission_mode":"plan"}')
       assert.is_nil(session.data.mode)
+    end)
+  end)
+
+  describe("status POSTs: mode, vim mode and usage", function()
+    local session, decoded
+
+    before_each(function()
+      local saved_decode = vim.json.decode
+      table.insert(restore_list, { vim.json, "decode", saved_decode })
+      vim.json.decode = function()
+        return decoded
+      end
+      decoded = {}
+      session = started()
+    end)
+
+    local function post(kind)
+      server_opts.on_post(kind or "statusline", "{}")
+    end
+
+    local function change_count()
+      local n = 0
+      for _, call in ipairs(sessions_calls) do
+        if call[1] == "on_change" then
+          n = n + 1
+        end
+      end
+      return n
+    end
+
+    it("reads the screen of the session that posted, active or not, and keeps the mode", function()
+      state.screen = { prompt = "empty", mode = "plan", mode_line = true }
+      post()
+      assert.equals("plan", session.data.mode)
+      assert.same({ session.buf }, state.read_bufs)
+      assert.equals(1, change_count())
+      assert.equals(0, #state.deferred)
+    end)
+
+    it("does not tell the registry when the screen shows the mode it had", function()
+      session.data.mode = "plan"
+      state.screen = { prompt = "empty", mode = "plan", mode_line = true }
+      post()
+      assert.equals(0, change_count())
+    end)
+
+    it("keeps the mode and schedules the three readings when the screen does not decide", function()
+      session.data.mode = "auto"
+      state.screen = { prompt = nil, mode = nil, mode_line = false }
+      post()
+      assert.equals("auto", session.data.mode)
+      local delays = {}
+      for _, d in ipairs(state.deferred) do
+        table.insert(delays, d.ms)
+      end
+      assert.same({ 150, 400, 1000 }, delays)
+    end)
+
+    it("leaves the mode nil before the first reading that decides", function()
+      state.screen = nil
+      post()
+      assert.is_nil(session.data.mode)
+      assert.equals(3, #state.deferred)
+    end)
+
+    it("takes the mode of the first reading that decides and drops the other two", function()
+      state.screen = nil
+      post()
+      state.screen = { prompt = "empty", mode = "default", mode_line = true }
+      state.deferred[1].fn()
+      assert.equals("default", session.data.mode)
+      assert.equals(1, change_count())
+      local reads = #state.read_bufs
+      state.deferred[2].fn()
+      state.deferred[3].fn()
+      assert.equals(reads, #state.read_bufs)
+    end)
+
+    it("keeps trying while the readings do not decide", function()
+      state.screen = nil
+      post()
+      state.deferred[1].fn()
+      state.deferred[2].fn()
+      state.screen = { prompt = "empty", mode = "auto", mode_line = true }
+      state.deferred[3].fn()
+      assert.equals("auto", session.data.mode)
+    end)
+
+    it("drops the readings of an older POST when a newer one arrives", function()
+      state.screen = nil
+      post()
+      post()
+      local reads = #state.read_bufs
+      state.screen = { prompt = "empty", mode = "plan", mode_line = true }
+      for i = 1, 3 do
+        state.deferred[i].fn()
+      end
+      assert.equals(reads, #state.read_bufs)
+      assert.is_nil(session.data.mode)
+      -- The readings of the second POST still act.
+      state.deferred[4].fn()
+      assert.equals("plan", session.data.mode)
+    end)
+
+    it("drops a reading when the session closes or its process ended", function()
+      state.screen = nil
+      post()
+      local reads = #state.read_bufs
+      state.screen = { prompt = "empty", mode = "plan", mode_line = true }
+      session.state = "exited"
+      state.deferred[1].fn()
+      session.state = "running"
+      session.closing = true
+      state.deferred[2].fn()
+      assert.equals(reads, #state.read_bufs)
+      assert.is_nil(session.data.mode)
+    end)
+
+    it("ignores a POST of a closing session", function()
+      session.closing = true
+      post()
+      assert.equals(0, #state.read_bufs)
+    end)
+
+    it("keeps the mode when the reading raises", function()
+      session.data.mode = "plan"
+      state.read_raises = true
+      post()
+      assert.equals("plan", session.data.mode)
+      assert.equals(3, #state.deferred)
+    end)
+
+    it("lets the last writer win between the hook and the screen", function()
+      decoded = { permission_mode = "plan" }
+      state.screen = { prompt = "empty", mode = "auto", mode_line = true }
+      post("hook")
+      assert.equals("plan", session.data.mode)
+      post("statusline")
+      assert.equals("auto", session.data.mode)
+      decoded = { permission_mode = "plan" }
+      post("hook")
+      assert.equals("plan", session.data.mode)
+    end)
+
+    it("does not read the screen on a hook POST", function()
+      decoded = { permission_mode = "plan" }
+      post("hook")
+      assert.equals(0, #state.read_bufs)
+      assert.equals(0, #state.deferred)
+    end)
+
+    it("keeps and clears the vim mode", function()
+      state.screen = { prompt = "empty", mode = "default", mode_line = true }
+      decoded = { vim = { mode = "INSERT" } }
+      post()
+      assert.equals("INSERT", session.vim_mode)
+      assert.is_nil(session.data.vim_mode)
+      assert.equals(1, change_count())
+      decoded = {}
+      post()
+      assert.is_nil(session.vim_mode)
+      assert.equals(2, change_count())
+    end)
+
+    it("gives rate_limits to usage and tells the registry when only the usage changed", function()
+      state.screen = { prompt = "empty", mode = "default", mode_line = true }
+      session.data.mode = "default"
+      state.usage_changed = true
+      decoded = { rate_limits = { five_hour = { used_percentage = 23.5, resets_at = 4102444800 } } }
+      post()
+      assert.equals(1, #state.usage_updates)
+      assert.same({ five_hour = { used = 23.5, resets_at = 4102444800 } }, state.usage_updates[1])
+      assert.equals(1, change_count())
+    end)
+
+    it("does not tell the registry when the usage did not change", function()
+      state.screen = { prompt = "empty", mode = "default", mode_line = true }
+      session.data.mode = "default"
+      state.usage_changed = false
+      decoded = { rate_limits = { five_hour = { used_percentage = 1 } } }
+      post()
+      assert.equals(1, #state.usage_updates)
+      assert.equals(0, change_count())
+    end)
+
+    it("does not call usage on a POST without rate_limits", function()
+      state.screen = { prompt = "empty", mode = "default", mode_line = true }
+      post()
+      assert.equals(0, #state.usage_updates)
+    end)
+
+    it("logs only the prompt kind and the mode code of a screen reading, never text from the screen", function()
+      local logger = require("claudinho.logger")
+      local seen, others = {}, 0
+      for _, level in ipairs({ "trace", "info", "warn", "error" }) do
+        stub(logger, level, function()
+          others = others + 1
+        end)
+      end
+      stub(logger, "debug", function(component, ...)
+        local parts = {}
+        for _, v in ipairs({ ... }) do
+          table.insert(parts, tostring(v))
+        end
+        table.insert(seen, { component, table.concat(parts, " ") })
+      end)
+      state.screen = { prompt = "text", mode = "plan", mode_line = true, secret = "SECRET-SCREEN-TEXT" }
+      post()
+      state.screen = nil
+      post()
+      state.deferred[1].fn()
+      assert.equals(0, others)
+      local status_lines = {}
+      for _, entry in ipairs(seen) do
+        assert.is_nil(entry[2]:find("SECRET", 1, true))
+        if entry[1] == "status" then
+          table.insert(status_lines, entry[2])
+        end
+      end
+      assert.is_truthy(#status_lines >= 2)
+      assert.is_truthy(status_lines[1]:find("prompt text", 1, true))
+      assert.is_truthy(status_lines[1]:find("plan", 1, true))
     end)
   end)
 
@@ -848,6 +1126,51 @@ describe("session", function()
       assert.equals(3, state.windows[1001])
       assert.same({ old_buf }, state.deleted_bufs)
       assert.is_truthy(index_of("jobstart") < index_of("buf.delete"))
+    end)
+
+    describe("prompt_suggestions", function()
+      local saved_plugin
+
+      before_each(function()
+        saved_plugin = package.loaded["claudinho"]
+      end)
+
+      after_each(function()
+        package.loaded["claudinho"] = saved_plugin
+      end)
+
+      ---Start a tab with `at_start`, end it, restart it with `now` as the current configuration.
+      local function restarted(at_start, now)
+        local seen = {}
+        package.loaded["claudinho.session_settings"].write = function(session, opts)
+          table.insert(seen, opts)
+          session.settings_path = "/tmp/nvim.x/0.claudinho-1.json"
+          return session.settings_path
+        end
+        local session = session_module.new(1, { env = {}, terminal = at_start, keep = "old" })
+        assert.is_true((session_module.start(session)))
+        state.jobstart_calls[1].opts.on_exit(77, 0)
+        package.loaded["claudinho"] = { state = { config = { terminal = now, keep = "new" } } }
+        assert.is_true((session_module.restart(session)))
+        return session, seen, state.jobstart_calls[2].opts.env
+      end
+
+      it("turns the suggestions off on restart when the current config says so, in the file and the env", function()
+        local session, seen, env = restarted({ prompt_suggestions = true }, { prompt_suggestions = false })
+        assert.is_true(seen[1].prompt_suggestions)
+        assert.is_false(seen[2].prompt_suggestions)
+        assert.equals("false", env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+        assert.is_false(session.config.terminal.prompt_suggestions)
+        assert.equals("old", session.config.keep)
+      end)
+
+      it("turns them back on on restart when the current config says so", function()
+        local session, seen, env = restarted({ prompt_suggestions = false }, { prompt_suggestions = true })
+        assert.is_false(seen[1].prompt_suggestions)
+        assert.is_true(seen[2].prompt_suggestions)
+        assert.is_nil(env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION)
+        assert.is_true(session.config.terminal.prompt_suggestions)
+      end)
     end)
 
     it("leaves the ended session as it was when the new start fails", function()

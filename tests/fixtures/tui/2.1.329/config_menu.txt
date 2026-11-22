@@ -1,0 +1,36 @@
+     │ Resultado esperado: ok.                                                                    │
+     ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings  Status   Config   Usage   Stats
+     
+  ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+  │ ⌕ Search settings…                                                                           │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+  ❯ Auto-compact                                    on
+    Idle compaction                                 on
+    Continue automatically at usage limit           on
+    Switch models when a message is flagged         Not asked yet ›
+    Show tips                                       on
+    Claude-drafted feedback                         notify
+    Reduce motion                                   off
+    Thinking mode                                   on
+    Thinking can't be turned off for Opus 5.5
+    Prompt suggestions                              on
+    Session recap                                   on
+    Rewind code (checkpoints)                       on
+    Dynamic workflows                               off
+    Ultracode keyword trigger                       on
+    Dynamic workflow size                           small (default)
+    Artifacts                                       on
+    Verbose output                                  off
+    Terminal progress bar                           on
+    Show turn duration                              on
+    Precompute compaction                           on
+    Time format                                     24-hour ›
+    Default permission mode                         Auto
+    Worktree base ref                               fresh
+    Use auto mode during plan                       off
+    Respect .gitignore in file picker               on
+    ↓ 26 more
+
+  ↓ to navigate · ↑ to switch tabs · Esc to go back

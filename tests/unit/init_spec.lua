@@ -16,6 +16,7 @@ describe("claudinho.init", function()
     "claudinho.server.init",
     "claudinho.lockfile",
     "claudinho.notify",
+    "claudinho.tui_keys",
   }
   local saved_loaded, restore_list
   local log, state
@@ -136,6 +137,20 @@ describe("claudinho.init", function()
       end,
       send_to_terminal = function(text)
         table.insert(log, "terminal.send_to_terminal " .. text)
+        return true
+      end,
+    }
+    -- The guard is tested in tui_keys_spec; here it answers what `state.guard` says.
+    package.loaded["claudinho.tui_keys"] = {
+      ready = function(s, need_empty)
+        table.insert(log, "tui_keys.ready " .. s.number .. " " .. tostring(need_empty))
+        if state.guard_reply then
+          return false, state.guard_reply
+        end
+        return true, nil
+      end,
+      send_model = function(value)
+        table.insert(log, "tui_keys.send_model " .. value)
         return true
       end,
     }
@@ -435,13 +450,71 @@ describe("claudinho.init", function()
       assert.are.same({ "sessions.new --model 'opus[1m]'" }, log)
     end)
 
-    it("sends /model to the running active tab", function()
+    it("checks the screen, then sends /model through the guard to the running active tab", function()
       state.active = new_tab(1)
 
       claudinho.open_with_model()
       state.on_choice(claudinho.state.config.models[1])
 
-      assert.are.same({ "terminal.send_to_terminal /model opus" }, log)
+      assert.are.same({ "tui_keys.ready 1 true", "tui_keys.send_model opus" }, log)
+    end)
+
+    it("replies and opens no choice when the screen is not ready", function()
+      state.active = new_tab(1)
+      state.guard_reply = "Claude 1: finish the open prompt in Claude first"
+
+      claudinho.open_with_model()
+
+      assert.are.same({}, state.selects)
+      assert.are.same({ { "reply", "Claude 1: finish the open prompt in Claude first" } }, state.notices)
+    end)
+
+    it("opens the choice without the guard when there are no tabs", function()
+      claudinho.open_with_model()
+
+      assert.are.equal(1, #state.selects)
+      assert.are.same({}, log)
+    end)
+
+    it("opens no second choice while one is open", function()
+      state.active = new_tab(1)
+
+      claudinho.open_with_model()
+      claudinho.open_with_model()
+
+      assert.are.equal(1, #state.selects)
+    end)
+
+    it("frees the lock when the choice is cancelled", function()
+      claudinho.open_with_model()
+      state.on_choice(nil)
+      claudinho.open_with_model()
+
+      assert.are.equal(2, #state.selects)
+    end)
+
+    it("frees the lock when vim.ui.select raises", function()
+      vim.ui.select = function()
+        error("boom")
+      end
+      claudinho.open_with_model()
+      vim.ui.select = function(items, opts, on_choice)
+        table.insert(state.selects, { items = items, opts = opts })
+        state.on_choice = on_choice
+      end
+      claudinho.open_with_model()
+
+      assert.are.equal(1, #state.selects)
+    end)
+
+    it("guards again on the tab that is active when the choice is made", function()
+      state.active = new_tab(1)
+
+      claudinho.open_with_model()
+      state.active = new_tab(2)
+      state.on_choice(claudinho.state.config.models[1])
+
+      assert.are.same({ "tui_keys.ready 1 true", "tui_keys.send_model opus" }, log)
     end)
 
     it("replies and shows no choice when the active tab has exited", function()
@@ -460,7 +533,7 @@ describe("claudinho.init", function()
       state.active.state = "exited"
       state.on_choice(claudinho.state.config.models[1])
 
-      assert.are.same({}, log)
+      assert.are.same({ "tui_keys.ready 1 true" }, log)
       assert.are.same({ { "reply", "Claude 1 has exited; run :Claudinho tab-restart 1" } }, state.notices)
     end)
 
@@ -469,6 +542,140 @@ describe("claudinho.init", function()
       state.on_choice(nil)
 
       assert.are.same({}, log)
+    end)
+
+    describe("with the real guard", function()
+      local screen_name
+
+      ---@param name string Fixture of 2.1.328 or 2.1.330
+      local function read_fixture(name)
+        for _, version in ipairs({ "2.1.328", "2.1.330" }) do
+          local file = io.open("tests/fixtures/tui/" .. version .. "/" .. name .. ".txt", "rb")
+          if file then
+            local content = file:read("*a")
+            file:close()
+            local lines = {}
+            for line in (content .. "\n"):gmatch("(.-)\n") do
+              table.insert(lines, line)
+            end
+            return lines
+          end
+        end
+        error("no fixture " .. name)
+      end
+
+      before_each(function()
+        package.loaded["claudinho.tui_keys"] = nil
+        local tui_screen = require("claudinho.sources.tui_screen")
+        stub(tui_screen, "read", function()
+          return tui_screen.parse(read_fixture(screen_name))
+        end)
+        state.active = new_tab(1)
+        state.active.buf = 7
+      end)
+
+      it("opens the choice on one row and sends nothing, not even the clear", function()
+        screen_name = "typed_text"
+
+        assert.is_true(claudinho.open_with_model())
+
+        assert.are.equal(1, #state.selects)
+        assert.are.same({}, log)
+      end)
+
+      it("clears the row at the moment of the choice, in the same send as /model", function()
+        screen_name = "typed_text"
+
+        claudinho.open_with_model()
+        state.on_choice(claudinho.state.config.models[1])
+
+        assert.are.same({ "terminal.send_to_terminal \5\21/model opus" }, log)
+      end)
+
+      it("clears the empty row too at the moment of the choice", function()
+        screen_name = "typed_text"
+        claudinho.open_with_model()
+        screen_name = "empty_after_esc"
+        state.on_choice(claudinho.state.config.models[1])
+
+        assert.are.same({ "terminal.send_to_terminal \5\21/model opus" }, log)
+      end)
+
+      it("refuses two rows and opens no choice", function()
+        screen_name = "multiline"
+
+        assert.is_false(claudinho.open_with_model())
+
+        assert.are.same({}, state.selects)
+        assert.are.same(
+          { { "reply", "Claude 1: clear the prompt first (only a single line is cleared for you)" } },
+          state.notices
+        )
+        assert.are.same({}, log)
+      end)
+
+      it("replies and sends nothing when two rows appear while the choice is open", function()
+        screen_name = "typed_text"
+        claudinho.open_with_model()
+        screen_name = "multiline"
+        state.on_choice(claudinho.state.config.models[1])
+
+        assert.are.same({}, log)
+        assert.are.equal(1, #state.notices)
+      end)
+
+      it("sends nothing when the choice is cancelled", function()
+        screen_name = "typed_text"
+        claudinho.open_with_model()
+        state.on_choice(nil)
+
+        assert.are.same({}, log)
+      end)
+    end)
+
+    describe("return value", function()
+      it("is true when it opens the choice, with or without tabs", function()
+        assert.is_true(claudinho.open_with_model())
+
+        state.on_choice(nil)
+        state.active = new_tab(1)
+
+        assert.is_true(claudinho.open_with_model())
+      end)
+
+      it("is false when no models are configured", function()
+        claudinho.state.config.models = {}
+
+        assert.is_false(claudinho.open_with_model())
+        assert.are.same({}, state.selects)
+      end)
+
+      it("is false when the screen is not ready", function()
+        state.active = new_tab(1)
+        state.guard_reply = "Claude 1: finish the open prompt in Claude first"
+
+        assert.is_false(claudinho.open_with_model())
+      end)
+
+      it("is false when the active tab has exited", function()
+        state.active = new_tab(2, "exited")
+
+        assert.is_false(claudinho.open_with_model())
+      end)
+
+      it("is false while a choice is already open", function()
+        assert.is_true(claudinho.open_with_model())
+
+        assert.is_false(claudinho.open_with_model())
+      end)
+
+      it("is false when vim.ui.select raises", function()
+        vim.ui.select = function()
+          error("boom")
+        end
+
+        assert.is_false(claudinho.open_with_model())
+      end)
     end)
 
     it("lists the models by name", function()

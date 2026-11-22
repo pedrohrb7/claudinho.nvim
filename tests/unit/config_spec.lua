@@ -248,6 +248,17 @@ describe("Configuration", function()
     expect(success).to_be_false()
   end)
 
+  describe("suggestions_off", function()
+    it("is true only for terminal.prompt_suggestions = false", function()
+      assert.is_true(config.suggestions_off({ terminal = { prompt_suggestions = false } }))
+      assert.is_false(config.suggestions_off({ terminal = { prompt_suggestions = true } }))
+      assert.is_false(config.suggestions_off({ terminal = {} }))
+      assert.is_false(config.suggestions_off({ terminal = "x" }))
+      assert.is_false(config.suggestions_off({}))
+      assert.is_false(config.suggestions_off(nil))
+    end)
+  end)
+
   describe("new keys (window, keymaps, notify)", function()
     local original_notify
     local notes
@@ -267,9 +278,9 @@ describe("Configuration", function()
     it("has the defaults and raises no error", function()
       local c = config.apply({})
       expect(c.window.layout).to_be("right")
-      expect(c.window.right.width).to_be(0.30)
+      expect(c.window.right.width).to_be(0.40)
       expect(c.window.right.diff_width).to_be_nil()
-      expect(c.window.left.width).to_be(0.30)
+      expect(c.window.left.width).to_be(0.40)
       expect(c.window.left.diff_width).to_be_nil()
       expect(c.window.bottom.height).to_be(0.30)
       expect(c.window.float.width).to_be(0.80)
@@ -277,6 +288,48 @@ describe("Configuration", function()
       expect(c.window.tab_title_max).to_be(24)
       expect(c.keymaps.preset).to_be_false()
       expect(c.notify).to_be_false()
+      expect(#notes).to_be(0)
+    end)
+
+    it("has terminal.prompt_suggestions = true by default", function()
+      expect(config.defaults.terminal.prompt_suggestions).to_be_true()
+      local c = config.apply({})
+      expect(c.terminal.prompt_suggestions).to_be_true()
+      expect(#notes).to_be(0)
+    end)
+
+    it("accepts terminal.prompt_suggestions = false and keeps the other terminal keys as they come", function()
+      local c =
+        config.apply({ terminal = { prompt_suggestions = false, auto_insert = false, fix_streamed_paste = true } })
+      expect(c.terminal.prompt_suggestions).to_be_false()
+      expect(c.terminal.auto_insert).to_be_false()
+      expect(c.terminal.fix_streamed_paste).to_be_true()
+      expect(#notes).to_be(0)
+      expect(config.apply({ terminal = { auto_insert = true } }).terminal.auto_insert).to_be_true()
+    end)
+
+    for _, case in ipairs({
+      { value = "no", shown = '"no"' },
+      { value = 0, shown = "0" },
+      { value = {}, shown = "a table" },
+    }) do
+      it("falls back to true on terminal.prompt_suggestions = " .. case.shown .. ", with the exact error", function()
+        local c = config.apply({ terminal = { prompt_suggestions = case.value } })
+        expect(#notes).to_be(1)
+        -- A table is shown the way `tostring` shows it.
+        local shown = type(case.value) == "table" and tostring(case.value) or case.shown
+        expect(notes[1].msg).to_be(
+          "[Claudinho] terminal.prompt_suggestions = " .. shown .. " is not valid; using true."
+        )
+        expect(notes[1].level).to_be(vim.log.levels.ERROR)
+        expect(c.terminal.prompt_suggestions).to_be_true()
+      end)
+    end
+
+    it("adds no new error for a terminal that is not a table", function()
+      local ok, err = pcall(config.apply, { terminal = "x" })
+      expect(ok).to_be_false()
+      expect(tostring(err)).to_match("terminal must be a table")
       expect(#notes).to_be(0)
     end)
 
@@ -296,22 +349,29 @@ describe("Configuration", function()
       expect(#notes).to_be(0)
     end)
 
+    it("keeps a width of 0.30 set by the user", function()
+      local c = config.apply({ window = { right = { width = 0.30 }, left = { width = 0.30 } } })
+      expect(c.window.right.width).to_be(0.30)
+      expect(c.window.left.width).to_be(0.30)
+      expect(#notes).to_be(0)
+    end)
+
     it("accepts the left layout with its own sizes and leaves window.right alone", function()
       local c = config.apply({ window = { layout = "left", left = { width = 0.4, diff_width = 0.2 } } })
       expect(c.window.layout).to_be("left")
       expect(c.window.left.width).to_be(0.4)
       expect(c.window.left.diff_width).to_be(0.2)
-      expect(c.window.right.width).to_be(0.30)
+      expect(c.window.right.width).to_be(0.40)
       expect(c.window.right.diff_width).to_be_nil()
       expect(#notes).to_be(0)
     end)
 
     for _, layout in ipairs({ "right", "left" }) do
       for _, case in ipairs({
-        { key = "width", value = 0, msg = "[Claudinho] window.left.width = 0 is not valid; using 0.3." },
-        { key = "width", value = 1, msg = "[Claudinho] window.left.width = 1 is not valid; using 0.3." },
-        { key = "width", value = -0.2, msg = "[Claudinho] window.left.width = -0.2 is not valid; using 0.3." },
-        { key = "width", value = "x", msg = '[Claudinho] window.left.width = "x" is not valid; using 0.3.' },
+        { key = "width", value = 0, msg = "[Claudinho] window.left.width = 0 is not valid; using 0.4." },
+        { key = "width", value = 1, msg = "[Claudinho] window.left.width = 1 is not valid; using 0.4." },
+        { key = "width", value = -0.2, msg = "[Claudinho] window.left.width = -0.2 is not valid; using 0.4." },
+        { key = "width", value = "x", msg = '[Claudinho] window.left.width = "x" is not valid; using 0.4.' },
         { key = "diff_width", value = 0, msg = "[Claudinho] window.left.diff_width = 0 is not valid; using nil." },
         { key = "diff_width", value = 1.5, msg = "[Claudinho] window.left.diff_width = 1.5 is not valid; using nil." },
         { key = "diff_width", value = "x", msg = '[Claudinho] window.left.diff_width = "x" is not valid; using nil.' },
@@ -326,9 +386,9 @@ describe("Configuration", function()
           expect(#notes).to_be(1)
           expect(notes[1].msg).to_be(case.msg)
           expect(notes[1].level).to_be(vim.log.levels.ERROR)
-          expect(c.window.left.width).to_be(0.30)
+          expect(c.window.left.width).to_be(0.40)
           expect(c.window.left.diff_width).to_be_nil()
-          expect(c.window.right.width).to_be(0.30)
+          expect(c.window.right.width).to_be(0.40)
           expect(c.window.right.diff_width).to_be_nil()
         end)
       end
@@ -338,7 +398,7 @@ describe("Configuration", function()
       local c = config.apply({ window = { left = "x" } })
       expect(#notes).to_be(1)
       expect(notes[1].msg).to_be('[Claudinho] window.left = "x" is not valid; using the default window.left.')
-      expect(c.window.left.width).to_be(0.30)
+      expect(c.window.left.width).to_be(0.40)
     end)
 
     it("falls back to right on an invalid layout, with the exact error", function()
@@ -355,11 +415,11 @@ describe("Configuration", function()
     local invalid = {
       {
         user = { window = { right = { width = 1.5 } } },
-        msg = "[Claudinho] window.right.width = 1.5 is not valid; using 0.3.",
+        msg = "[Claudinho] window.right.width = 1.5 is not valid; using 0.4.",
       },
       {
         user = { window = { right = { width = "wide" } } },
-        msg = '[Claudinho] window.right.width = "wide" is not valid; using 0.3.',
+        msg = '[Claudinho] window.right.width = "wide" is not valid; using 0.4.',
       },
       {
         user = { window = { right = { diff_width = 0 } } },
@@ -399,7 +459,7 @@ describe("Configuration", function()
         expect(notes[1].msg).to_be(case.msg)
         expect(notes[1].level).to_be(vim.log.levels.ERROR)
         expect(c.notify).to_be_false()
-        expect(c.window.right.width).to_be(0.30)
+        expect(c.window.right.width).to_be(0.40)
         expect(c.window.bottom.height).to_be(0.30)
         expect(c.window.float.width).to_be(0.80)
         expect(c.window.float.height).to_be(0.80)

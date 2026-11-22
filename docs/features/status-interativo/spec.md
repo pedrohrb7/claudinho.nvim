@@ -5,6 +5,8 @@
 - **Plan:** [plan.md](plan.md)
 - **Implementation log:** [log.md](log.md)
 - **Decisões do usuário (2026-11-19):** na janela estreita, os itens de uso saem um de cada vez, o `7d` primeiro (antiga pergunta 2). As sugestões de prompt do Claude ficam ligadas por padrão, como no claudecode.nvim, e uma opção nova do plugin, `terminal.prompt_suggestions`, as desliga (antiga pergunta 1, seção 8). Com elas ligadas, a guarda nunca pode tomar o texto cinza por texto digitado nem mandar teclas por cima de texto real: a medição dos sinais possíveis (F17 a F19) mostrou que nenhum separa os dois em todos os casos, e o usuário decidiu que todo texto visível depois de `❯` conta como digitado, sem exceção para o exemplo `Try "..."` do início ([Open questions](#open-questions)).
+- **Adendo de 2026-11-20 (decisões do usuário, passo 1 do roteiro manual):** com `laststatus=3` e o foco na janela do Claude, o status ocupa só as colunas dessa janela: modelo, esforço e modo começam na borda esquerda dela, o uso termina na borda direita, o resto da linha global fica em branco, as regiões de clique ficam nos itens e as variantes de largura da seção 5 usam a largura da janela; com `laststatus` 0, 1 e 2 nada muda. Os padrões de `window.right.width` e `window.left.width` passam de `0.30` para `0.40`; um valor do usuário não muda. Desenho em [Addendum 2026-11-20](#addendum-2026-11-20-status-na-faixa-da-janela-com-laststatus3-e-largura-padrão-040), na Task 12a.
+- **Adendo de 2026-11-21 (decisão do usuário, muda a opção A da pergunta 3 só para esforço e modelo):** com exatamente uma linha de texto no campo de prompt, digitada ou sugestão cinza (`Try "..."` inclusive), o clique no esforço e no modelo, `select-effort`, `select-model` e o `/model <valor>` do `on_choice` mandam Ctrl-E e Ctrl-U (`\x05\x15`) antes do comando, no mesmo envio; a linha volta com Ctrl-Y. Duas ou mais linhas da tela continuam recusando, com resposta nova. O Ctrl-E vem da medição (F27, F28) e responde a pergunta 1 da revisão 2026-11-21 do plano. Desenho em [Addendum 2026-11-21](#addendum-2026-11-21-uma-linha-no-prompt-é-apagada-com-ctrl-e-e-ctrl-u), na Task 12b.
 
 ## Summary
 
@@ -552,7 +554,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `tests/fixtures/tui/**`
 - **Depends on:** Task 2
 - **Done when:** existem fixtures do 2.1.328 (ou da versão instalada, registrada no log) para: pedido de permissão de edição de arquivo, pedido de permissão de comando Bash, aprovação de plano, pergunta de confiança da pasta, Claude trabalhando (spinner) com o prompt vazio e com texto, `/config` aberto, `bypass permissions on` (sessão com `--permission-mode bypassPermissions`, só se o usuário aceitar o diálogo de bypass numa pasta de rascunho), prompt com `editorMode: "vim"` em INSERT e em NORMAL, o prompt com uma sugestão cinza depois de uma resposta (sugestões ligadas, o padrão) e o prompt logo depois de digitar uma tecla sobre ela e apagá-la (anotar no log se a sugestão ou o exemplo `Try "..."` voltam); o usuário revisou cada arquivo; a sessão principal conferiu a hipótese H1 (nenhum diálogo mostra R1, `❯` + U+00A0 e R2) e registrou no log; se H1 falhar, a feature para aqui e volta ao specker
-- **Status:** pending
+- **Status:** done
 
 ### Task 4 - Leitura da tela da TUI
 
@@ -560,7 +562,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `lua/claudinho/sources/tui_screen.lua`, `lua/claudinho/types.lua`, `tests/unit/sources/tui_screen_spec.lua`
 - **Depends on:** Task 3
 - **Done when:** a seção 1 está aplicada (no passo 3, todo texto visível depois de `❯` + U+00A0 é `"text"`, inclusive o exemplo `Try "..."`); os casos de `tui_screen_spec` passam sobre todas as fixtures de `tests/fixtures/tui/`; `parse` não lança erro com nenhuma entrada; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 5 - Limites de uso e modo vim no JSON da statusline
 
@@ -592,7 +594,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `lua/claudinho/session.lua`, `lua/claudinho/session_settings.lua`, `lua/claudinho/sessions.lua`, `lua/claudinho/config.lua`, `lua/claudinho/types.lua`, `tests/unit/session_spec.lua`, `tests/unit/session_settings_spec.lua`, `tests/unit/sessions_spec.lua`, `tests/unit/config_spec.lua`, `tests/integration/session_spec.lua`, `tests/integration/relay_spec.lua`
 - **Depends on:** Task 4, Task 6
 - **Done when:** a seção 2 está aplicada; a seção 8 "Configuração" está aplicada (`terminal.prompt_suggestions`, padrão `true`, validação, settings e ambiente só com `false`); `kill_all` não toca no uso e `VimLeavePre` chama `usage.stop()`; os casos novos de `session_spec`, `session_settings_spec`, `sessions_spec` e `config_spec` passam; `relay_spec` e `session_spec` de integração continuam verdes com o padrão (arquivo de settings igual ao de hoje) e ganham um caso com `prompt_suggestions = false`; gate verde, incluindo `integration`
-- **Status:** pending
+- **Status:** done
 
 ### Task 9 - Guarda e envio de teclas; `select-model` com a guarda
 
@@ -600,7 +602,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `lua/claudinho/tui_keys.lua`, `lua/claudinho/init.lua`, `lua/claudinho/types.lua`, `tests/unit/tui_keys_spec.lua`, `tests/unit/init_spec.lua`
 - **Depends on:** Task 8
 - **Done when:** a seção 3 está aplicada, com a resposta `text_suggestions` da seção 8 quando `terminal.prompt_suggestions ~= false`; `tui_keys_spec` e os casos novos de `init_spec` passam; os textos das respostas são exatamente os de `M.REPLIES`; nenhum caso de teste manda tecla com texto (cinza ou digitado) depois de `❯`; `send-text`, `send`, `add` e `tree-add` sem mudança (os specs deles passam sem alteração); gate verde
-- **Status:** pending
+- **Status:** done
 
 ### Task 10 - Subcomandos `select-effort` e `mode-next` e preset
 
@@ -608,7 +610,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `lua/claudinho/commands.lua`, `tests/unit/commands_spec.lua`, `tests/unit/keymaps_spec.lua`
 - **Depends on:** Task 9
 - **Done when:** a seção 7 está aplicada; `commands_spec` e `keymaps_spec` passam; `:Claudinho select-effort` e `:Claudinho mode-next` sem abas respondem `No Claude tabs open` e não criam aba; gate verde
-- **Status:** pending
+- **Status:** done
 
 ### Task 11 - Janela: clique, grupos de uso, modo devolvido e redraw do reset
 
@@ -616,7 +618,7 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `lua/claudinho/ui/window.lua`, `lua/claudinho/ui/status.lua`, `tests/integration/window_spec.lua`, `tests/unit/ui/status_spec.lua`
 - **Depends on:** Task 7, Task 9
 - **Done when:** a seção 6 está aplicada e o `ModeChanged` da seção 5 existe; os casos novos de `window_spec` passam; `teardown` remove os autocmds novos; gate verde, incluindo `integration`
-- **Status:** pending
+- **Status:** done
 
 ### Task 12 - Stub de TUI e critérios de integração
 
@@ -624,7 +626,23 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `tests/bin/claude_tui.lua`, `tests/helpers/**`, `tests/integration/status_click_spec.lua`, `tests/integration/criteria_status_spec.lua`, `tests/fixtures/tui/**`
 - **Depends on:** Task 10, Task 11
 - **Done when:** `status_click_spec` e `criteria_status_spec` passam no 0.12.3, cada arquivo em menos de 40 s (limite do runner); o log registra se o clique em modo inserção tira o modo inserção (seção 5); um defeito de código achado aqui vira pedido de escopo registrado no log, não mudança silenciosa; gate verde, incluindo `integration`
-- **Status:** pending
+- **Status:** done
+
+### Task 12a - Status na faixa da janela com `laststatus=3` e largura padrão 0.40
+
+- **Stack:** lua
+- **Files:** `lua/claudinho/ui/status.lua`, `lua/claudinho/ui/window.lua`, `lua/claudinho/config.lua`, `lua/claudinho/diff.lua`, `lua/claudinho/types.lua`, `tests/unit/ui/status_spec.lua`, `tests/unit/config_spec.lua`, `tests/unit/diff_split_width_spec.lua`, `tests/integration/status_click_spec.lua`, `tests/integration/criteria_status_spec.lua`, `tests/integration/window_spec.lua`, `tests/integration/diff_window_sizes_spec.lua`, `tests/helpers/tui_child.lua`
+- **Depends on:** Task 11, Task 12
+- **Done when:** o [Addendum 2026-11-20](#addendum-2026-11-20-status-na-faixa-da-janela-com-laststatus3-e-largura-padrão-040) está aplicado (`status.left_border`, `status.band`, o quinto argumento de `build`, `render` com a faixa só com `laststatus = 3`, o `WinResized` e o redraw no `VimResized`, padrões `0.40` e o fallback do `diff.lua` lido de `config.defaults`); com `laststatus` 0, 1 e 2, `build` e `render` dão o mesmo texto de antes (os casos de hoje de `status_spec` passam sem mudança); os casos da tabela de testes do adendo passam; na leitura da linha global (`screenstring`) com `laststatus=3` e foco no Claude, nos layouts `right`, `left`, `float` (sem borda e com `'winborder'` `single`) e `bottom`, as colunas fora da faixa são espaços, o primeiro item começa na primeira coluna da faixa e o uso termina na última, e os três cliques agem nas colunas da faixa; `status_click_spec` e `criteria_status_spec` cada um em menos de 40 s; gate verde (`check`, `unit`, `format`, `integration` no 0.12.3)
+- **Status:** done
+
+### Task 12b - Uma linha no prompt é apagada com Ctrl-E e Ctrl-U antes do esforço e do modelo
+
+- **Stack:** lua
+- **Files:** `lua/claudinho/sources/tui_screen.lua`, `lua/claudinho/tui_keys.lua`, `lua/claudinho/init.lua`, `lua/claudinho/types.lua`, `tests/unit/sources/tui_screen_spec.lua`, `tests/unit/tui_keys_spec.lua`, `tests/unit/init_spec.lua`, `tests/integration/criteria_status_spec.lua`, `tests/integration/status_click_spec.lua`, `tests/bin/claude_tui.lua`, `tests/helpers/tui_stub.lua`, `tests/fixtures/tui/2.1.330/*.txt`
+- **Depends on:** Task 12a
+- **Done when:** o [Addendum 2026-11-21](#addendum-2026-11-21-uma-linha-no-prompt-é-apagada-com-ctrl-e-e-ctrl-u) está aplicado: `ClaudinhoScreen` tem `rows` e `clearable`; `tui_screen.ready` devolve `"ok"`, `"clear"`, `"text"` ou `"busy"` pela tabela do adendo; `M.TRANSIENT` tem `^paste again to expand`; `tui_keys.CLEAR_LINE == "\5\21"`, `tui_keys.REPLIES` tem exatamente `busy`, `text` (`Claude %d: clear the prompt first (only a single line is cleared for you)`) e `vim`, sem `text_suggestions`; `tui_keys` não chama mais `config.suggestions_off`; as fixtures de `tests/fixtures/tui/2.1.330/` existem com o texto das telas do adendo (U+00A0 real depois de `❯`, a linha de continuação `  ` vazia mantida, sem travessão); os casos da tabela de testes do adendo passam; nenhum caso manda `\5\21` com o campo não reconhecido, em vim NORMAL, com duas ou mais linhas da tela, com um marcador de imagem ou no `mode_next`; no log de bytes do stub, cada envio de esforço e de modelo é um `chansend` só (`\5\21/effort\r`, `\5\21/model <valor>\r`, ou sem o `\5\21` com o prompt em branco); `send-text`, `send`, `add` e `tree-add` sem mudança; `status_click_spec` e `criteria_status_spec` cada um em menos de 40 s; gate verde (`check`, `unit`, `format`, `integration` no 0.12.3)
+- **Status:** done
 
 ### Task 13 - README.md e README.en.md
 
@@ -632,7 +650,9 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `README.md`, `README.en.md`
 - **Depends on:** Task 12
 - **Done when:** nas duas línguas, com as mesmas seções: a linha **Modo** da tabela da statusline diz que o modo vem da linha de modo do rodapé da TUI a cada atualização da statusline e dos hooks; os cliques nos três itens; o uso à direita (`5h <n>% (<reset>) · 7d <n>% (<reset>)`, a tabela de formatos da hora, os limites de 80% e 95%, `ClaudinhoUsageWarn` e `ClaudinhoUsageError` com um exemplo num `ColorScheme`, só para assinantes do claude.ai, a partir do primeiro dado da conta, e que o `statusLine` do `~/.claude/settings.json` não roda nas abas do plugin); `select-effort` e `mode-next` na tabela de comandos e `<leader>ae`/`<leader>ap` na do preset; a guarda (o que o plugin espera ver na TUI) e as três respostas; o `select-model` com a guarda; a chave `terminal.prompt_suggestions` (padrão `true`, as sugestões cinza do Claude como sempre; `false` as desliga nas abas do plugin) na seção de configuração, e na seção da guarda que, com elas ligadas, texto cinza no prompt conta como texto (a tabela de limites da seção 8) e que `false` torna o prompt vazio exato; **Limitações** sem a frase antiga sobre o modo e com: modo lido do rodapé, rótulo desconhecido como veio, formato novo do rodapé faz o status manter o último modo e a guarda recusar, a corrida residual, uso atrasado quando gasto fora do claudinho, contas diferentes em abas diferentes, `spend_limit` fora, seletor que não chama `on_choice`; sem travessão; `format` verde
-- **Status:** pending
+- **Adendo 2026-11-20 (depois da Task 12a, antes da Task 15; o Status da task não reabre):** nas duas línguas, a tabela de layouts e o exemplo de config mostram `window.right.width` e `window.left.width` = `0.40` (o exemplo de migração do `split_width_percentage` continua com o `0.30` do usuário); em **Limitações**, a linha do `laststatus=3` diz que, com o foco no Claude, o status ocupa só as colunas da janela do Claude (o modelo na borda esquerda dela, o uso na borda direita) e o resto da linha global fica em branco; em **Janela estreita**, que a largura que conta é a da janela do Claude, também com `laststatus=3`, e que com o padrão `0.40` o status inteiro cabe a partir de cerca de 155 colunas de tela; sem travessão; `format` verde
+- **Adendo 2026-11-21 (depois da Task 12b, antes da Task 15; o Status da task não reabre):** nas duas línguas, a seção da guarda diz que, com uma linha no prompt (digitada ou sugestão cinza, `Try "..."` inclusive), o esforço e o modelo apagam a linha com Ctrl-E e Ctrl-U antes do comando, com o cursor em qualquer ponto da linha, e que o Ctrl-Y a devolve inteira (o Claude mostra `ctrl+y to paste deleted text`); que o `select-model` só apaga no momento da escolha, e cancelar não apaga nada; que duas ou mais linhas da tela (uma linha longa que quebra conta como duas) e um marcador de imagem continuam recusando; a tabela de respostas troca as duas linhas de "Texto no prompt" por uma, `Claude <n>: clear the prompt first (only a single line is cleared for you)`; o modo (Shift+Tab) nunca apaga nada; `terminal.prompt_suggestions` continua desligando as sugestões cinza, mas não é mais necessária para o clique no esforço e no modelo; a tabela de limites da seção 8 sai; **Limitações** ganha que o Ctrl-Y só devolve a linha enquanto nada mais for apagado depois; sem travessão; `format` verde
+- **Status:** done
 
 ### Task 14 - CHANGELOG.md, ARCHITECTURE.md, PROTOCOL.md e CLAUDE.md
 
@@ -640,13 +660,15 @@ Stacks fora da lista do template, como na base-ui: `test-runner` para medição 
 - **Files:** `CHANGELOG.md`, `ARCHITECTURE.md`, `PROTOCOL.md`, `CLAUDE.md`
 - **Depends on:** Task 12
 - **Done when:** `## [Unreleased]` tem Added (cliques na statusline, `select-effort`, `mode-next`, preset, modo ao vivo, limites de uso e os dois grupos) (também `terminal.prompt_suggestions`) e Changed (`select-model` com a guarda), em inglês; `ARCHITECTURE.md` cita `sources/tui_screen.lua`, `tui_keys.lua` e `usage.lua` na seção do claudinho; `PROTOCOL.md` cita a chave que o arquivo de settings ganha e a variável que o ambiente ganha com `terminal.prompt_suggestions = false`; `CLAUDE.md` lista os três módulos novos em `## Structure`, sem mudar `## Test suites` nem `## Workflow`; sem travessão; `format` verde
-- **Status:** pending
+- **Adendo 2026-11-20 (depois da Task 12a, antes da Task 15; o Status da task não reabre):** `CHANGELOG.md` `## [Unreleased]`, em inglês: em Changed, os padrões de `window.right.width` e `window.left.width` passam de `0.30` para `0.40` (um valor configurado não muda); na entrada do uso em Added, que com `laststatus=3` o status ocupa só as colunas da janela do Claude e o corte por largura usa a largura dela. `ARCHITECTURE.md`, no item dos módulos puros: com `laststatus=3`, `ui/status.lua` monta a linha na faixa da janela (recuo pela coluna da janela e pela borda esquerda de um float) e `ui/window.lua` redesenha no `WinResized` e no `VimResized`. Sem travessão; `format` verde
+- **Adendo 2026-11-21 (depois da Task 12b, antes da Task 15; o Status da task não reabre):** `CHANGELOG.md` `## [Unreleased]`, em inglês: em Changed, a entrada do `select-model` com a guarda e as de `select-effort` e do clique no esforço passam a dizer que uma linha no prompt (digitada ou sugestão cinza) é apagada com Ctrl-E e Ctrl-U antes do comando e volta com Ctrl-Y, e que duas ou mais linhas recusam; a entrada de `terminal.prompt_suggestions` deixa de dizer que a opção é necessária para o clique, se disser. `ARCHITECTURE.md`, no item de `tui_keys.lua`: a guarda conta as linhas do campo de prompt na tela (`rows`, `clearable` de `tui_screen`) e o envio de esforço e modelo leva `\x05\x15` antes do comando numa linha só. Sem travessão; `format` verde
+- **Status:** done
 
 ### Task 15 - Verificação final e medição
 
 - **Stack:** test-runner (sem código), com o roteiro manual feito pelo usuário
 - **Files:** nenhum arquivo do repo (resultados no `log.md`)
-- **Depends on:** Task 13, Task 14
+- **Depends on:** Task 12a, Task 12b, Task 13, Task 14
 - **Done when:** `all` verde; `integration` verde no 0.12.3 e no 0.12.0 (`on-demand`), com o plenary no SHA do CI; o log tem a tabela antes/depois (testes, cobertura total e por arquivo) explicando cada diferença, e o tempo de `tui_screen.parse` sobre a maior fixture (alvo: menos de 1 ms); o usuário fez o roteiro manual e o resultado de cada passo está no log, com `claude --version`; `git status docs/backlog` sem entrada nova
 - **Status:** pending
 
@@ -682,17 +704,17 @@ No Neovim 0.12.3 do mise, com o `claude` real, numa config de teste com `require
 1. `:Claudinho`: sem nenhum prompt, a statusline mostra `<modelo> · <esforço> · <modo>` em até 1 s depois do primeiro status; à direita, o uso, se a conta já tiver dado (F13). O prompt vazio mostra o exemplo cinza do Claude, como sempre (padrão `terminal.prompt_suggestions = true`).
 2. Numa aba ociosa, 20 Shift+Tab digitados na TUI: o modo da statusline acompanha cada um em até 1 s (20 de 20). Anotar o texto de cada linha de modo.
 3. 5 cliques no modo e depois 5 `:Claudinho mode-next`: o mesmo ciclo dos Shift+Tab; com o foco no terminal em modo terminal, depois do clique o modo terminal continua.
-4. Com `hello` digitado no prompt: clique no modo troca o modo e o texto fica; clique no esforço, `:Claudinho select-effort`, clique no modelo e `:Claudinho select-model` respondem `Claude <n>: clear the prompt first (gray suggestions count too)` e o texto fica. Com o exemplo cinza `Try "..."` à vista (início da sessão, ou depois de um Ctrl-U), a mesma resposta, e nada é digitado; depois de uma resposta com sugestão cinza, também.
-5. Prompt vazio: clique no esforço abre o seletor do Claude, foca o terminal em modo terminal; escolher um nível com `s` (só a sessão) muda o esforço; anotar se a statusline muda sem outro prompt.
-6. Clique no modelo abre a escolha do plugin; trocar de aba antes de escolher: o `/model` vai para a aba ativa no momento da escolha; com a escolha aberta, outro clique no modelo não abre a segunda.
+4. (Mudado pelo adendo de 2026-11-21.) Com `hello world` digitado no prompt (uma linha): clique no modo troca o modo e o texto fica. Clique no esforço: a linha some, o seletor do Claude abre e o terminal fica com o foco em modo terminal; Esc e depois Ctrl-Y: `hello world` volta inteiro. O mesmo com `:Claudinho select-effort` e `<leader>ae`. Clique no modelo e `:Claudinho select-model`: a escolha do plugin abre e o texto continua no prompt; cancelar a escolha não apaga nada; escolher um modelo apaga a linha e manda `/model <valor>`, e o Ctrl-Y devolve `hello world`. Com o cursor no meio de `hello world` (setas ou Ctrl-A, em modo terminal), clique no esforço: a linha some inteira, nada sobra depois do `/effort`, e o Ctrl-Y a devolve inteira. Com o exemplo cinza `Try "..."` à vista (início da sessão) e com uma sugestão cinza depois de uma resposta: clique no esforço abre o seletor, e o Ctrl-Y depois do Esc não cola a sugestão. Com `/eff` digitado (menu de `/` aberto) e com `@a` (menu de arquivos aberto): clique no esforço abre o seletor. Com duas linhas (`linha um\` + Enter + `linha dois`), com uma linha longa que quebra em duas linhas da tela e com uma imagem colada: esforço e modelo respondem `Claude <n>: clear the prompt first (only a single line is cleared for you)` (a imagem responde o mesmo), nada é apagado, e o clique no modo troca o modo e o texto fica. Com um texto colado de várias linhas (`[Pasted text #1 +N lines]`, numa linha só): clique no esforço apaga, e o Ctrl-Y devolve o marcador; enviar o prompt depois manda o texto colado inteiro. Anotar se, logo depois de colar, o status mostra `manual` por um instante (rodapé `paste again to expand`).
+5. Prompt em branco (depois de um Esc num seletor): clique no esforço abre o seletor do Claude, foca o terminal em modo terminal, e o Claude não mostra `ctrl+y to paste deleted text` (nada foi apagado); escolher um nível com `s` (só a sessão) muda o esforço; anotar se a statusline muda sem outro prompt. Com o Claude trabalhando (spinner) e uma linha digitada: clique no esforço apaga a linha e o trabalho continua (anotar o que o `/effort` faz nesse momento). Com `editorMode: "vim"` no Claude (`/config`), em INSERT e com uma linha digitada: clique no esforço apaga a linha e abre o seletor; em NORMAL (Esc no prompt): `Claude <n>: switch the Claude prompt to insert mode first`. Voltar o `editorMode` para `normal` no fim.
+6. Clique no modelo abre a escolha do plugin; trocar de aba antes de escolher: o `/model` vai para a aba ativa no momento da escolha; com a escolha aberta, outro clique no modelo não abre a segunda. Escolher o valor mais longo de `config.models`: o `/model <valor>` roda (F37: um texto longo com o Enter no mesmo envio pode não ser enviado).
 7. Pedir uma edição de arquivo com o modo manual, para aparecer o pedido de permissão: clique no modo e `:Claudinho mode-next` respondem `Claude <n>: finish the open prompt in Claude first` e o pedido continua aberto e sem resposta. Repetir com a aprovação de plano (modo plan).
-8. `:set laststatus=3` com o foco no Claude: os três cliques funcionam; com o foco num arquivo, a statusline global não tem o status do Claude. `:set mouse=`: clique não faz nada, os subcomandos funcionam.
+8. `:set laststatus=3` com o foco no Claude, layout `right` (adendo de 2026-11-20): o status ocupa só as colunas da janela do Claude; modelo, esforço e modo começam na borda esquerda dela, o uso termina na borda direita, e a parte da linha embaixo do editor fica em branco. Os três cliques funcionam; um clique na parte em branco não faz nada. Repetir com `window.layout = "left"` (a parte em branco fica à direita), `"float"` (a faixa é a do float; com `:set winborder=single` antes de abrir, o status começa na coluna do texto, depois da borda) e `"bottom"` (a linha toda). `:vertical resize 50` na janela do Claude e redimensionar o terminal: o status acompanha a janela na hora. Com o foco num arquivo, a statusline global não tem o status do Claude. `:set mouse=`: clique não faz nada, os subcomandos funcionam.
 9. `<leader>ae` e `<leader>ap` fazem o mesmo que os subcomandos; com `<leader>ap` já mapeado por você antes do `setup`, a sua tecla continua.
 10. Duas abas: prompt na aba 2, trocar para a aba 1 (ociosa): o uso da direita é o que a aba 2 recebeu, no mesmo redraw. `:Claudinho kill-all` e `:Claudinho new`: o uso continua à vista.
 11. Uso perto do limite (ou com `ClaudinhoUsageWarn` ligado a `Error` para ver a troca): cor só no item; com a janela sem foco, o fundo é o da statusline sem foco. `:hi ClaudinhoUsageWarn guifg=#ff00ff` dentro de um `ColorScheme` e `:colorscheme` de novo: a sua cor fica.
-12. Janela estreita (`:vertical resize 50`, depois 40, 30): saem as horas, depois o `7d`, depois o `5h`; modelo, esforço e modo nunca são cortados pelo uso. Tema claro e escuro.
+12. Sem `window.right.width` na config, a janela abre com 40% da tela e, a partir de cerca de 155 colunas, o status inteiro cabe. Janela estreita (`:vertical resize 50`, depois 40, 30), com `laststatus=2` e de novo com `laststatus=3` e o foco no Claude: saem as horas, depois o `7d`, depois o `5h`, pela largura da janela (com `laststatus=3`, não pela largura da tela); modelo, esforço e modo nunca são cortados pelo uso; numa janela mais estreita que o lado esquerdo, o começo dele sai com `<` e o fim fica na borda direita da janela. Tema claro e escuro.
 13. Deixar a statusline à vista quando a janela de 5 horas zerar (ou suspender o computador e acordar depois do reset): o item `5h` some em até 1 s, sem prompt.
-14. `terminal = { prompt_suggestions = false }` e `:Claudinho new`: o prompt vazio não tem texto cinza nem no início nem depois de uma resposta; clique no esforço com o prompt vazio abre o seletor na hora. `terminal = { prompt_suggestions = "no" }`: o erro `terminal.prompt_suggestions = "no" is not valid; using true.` e as sugestões continuam.
+14. (Mudado pelo adendo de 2026-11-21.) `terminal = { prompt_suggestions = false }` e `:Claudinho new`: o prompt vazio não tem texto cinza nem no início nem depois de uma resposta; clique no esforço com o prompt em branco abre o seletor na hora, sem a dica `ctrl+y to paste deleted text` (nada foi apagado). Com o padrão (`true`), o clique no esforço no início da sessão, com o exemplo cinza à vista, também abre o seletor: a opção não é mais necessária para o clique. `terminal = { prompt_suggestions = "no" }`: o erro `terminal.prompt_suggestions = "no" is not valid; using true.` e as sugestões continuam.
 
 ## Open questions
 
@@ -704,8 +726,389 @@ Nenhuma em aberto. Decididas pelo usuário em 2026-11-19:
 | 2   | Sugestões de prompt cinza                                   | Ligadas por padrão, como no claudecode.nvim; `terminal.prompt_suggestions = false` as desliga                                   | Seção 8, Tasks 8 e 13            |
 | 3   | Exceção para o exemplo `Try "..."` com as sugestões ligadas | Sem exceção (opção A): todo texto visível depois de `❯` conta como digitado; o plugin nunca manda teclas por cima de texto real | Seção 1 passo 3, seção 8, Task 4 |
 
+**Mudança de 2026-11-21 na pergunta 3 (decisão do usuário):** a leitura continua a da opção A (todo texto visível conta como texto), mas, para as ações de esforço e de modelo, uma linha só de texto, digitada ou cinza, deixa de recusar: ela é apagada com Ctrl-E e Ctrl-U antes do comando e volta com Ctrl-Y. Duas ou mais linhas continuam recusando. Ver [Addendum 2026-11-21](#addendum-2026-11-21-uma-linha-no-prompt-é-apagada-com-ctrl-e-e-ctrl-u), que também responde a pergunta 1 da revisão 2026-11-21 do plano (cursor no meio da linha: Ctrl-E antes do Ctrl-U, opção (a), pela medição F27 e F28).
+
 Registro das opções da pergunta 3, para consulta. Nenhum sinal separa o texto cinza do digitado em todos os casos (F2, F17 a F19).
 
 - **A (escolhida): sem exceção.** Nunca manda teclas por cima de texto real, em nenhum caso. Limite: no começo da sessão e depois de um Ctrl-U, `/effort` e `/model` respondem `clear the prompt first (gray suggestions count too)` até o prompt ficar em branco (por exemplo depois de sair de um menu com Esc, ou depois do primeiro prompt); quem quer as duas coisas usa `terminal.prompt_suggestions = false`.
 - **B (recusada): o exemplo do início conta como vazio.** O prompt inteiro numa linha só que casa com `^Try ".+"$` ou `^Try ".+…$` vale como vazio, com um veto: se a janela do Claude está visível num split com a linha do prompt na tela e as células desse texto não têm atributo nenhum (texto comum, F17), conta como digitado. Libera o começo da sessão. Limite: com a janela escondida, num float, em outra aba do Neovim ou com o prompt fora da tela, um texto que o usuário tenha digitado exatamente nesse formato (`Try "..."`, o prompt inteiro) recebe o `/effort` ou o `/model <valor>` no fim e é enviado. Usa `nvim__inspect_cell`, API experimental, no veto.
 - **C (recusada): cor das células como sinal geral.** Não recomendada: o cinza muda de estilo, texto digitado também tem cor (`/effort`), e nada se lê fora de um split visível (F17, F18); pode mandar teclas por cima de texto real colorido.
+
+## Addendum 2026-11-20: status na faixa da janela com `laststatus=3` e largura padrão 0.40
+
+### Origem
+
+Passo 1 do roteiro manual (Task 15, [log](log.md)): o usuário rodou com `laststatus=3` e o layout `right`. `ui/status.lua` `render` usa `vim.o.columns` como largura quando `laststatus == 3`, então, com o foco na janela do Claude, o status ocupava a linha toda: modelo, esforço e modo na ponta esquerda da tela, embaixo do editor, e o uso na ponta direita. O usuário não viu o lado esquerdo.
+
+### Decisões do usuário (2026-11-20)
+
+1. Com `laststatus=3` e o foco na janela do Claude, o conteúdo do status ocupa só as colunas da janela do Claude (a **faixa**): os itens da esquerda começam na borda esquerda da janela, o uso termina na borda direita dela, e o resto da linha global fica em branco. As regiões de clique ficam nos itens. As variantes de largura da seção 5 (as horas, depois o `7d`, depois o `5h`; o lado esquerdo nunca cortado pelo uso) usam a largura da faixa, não `vim.o.columns`. Com `laststatus` 0, 1 e 2, nada muda.
+2. Os padrões de `window.right.width` e `window.left.width` passam de `0.30` para `0.40`, para o status inteiro (cerca de 61 colunas, até cerca de 77 com um nome de modelo e um modo longos) caber a partir de cerca de 155 colunas de tela (`floor(155 * 0.40) = 62`; com `0.30`, só a partir de cerca de 204). Um valor do usuário não muda.
+
+Este adendo substitui, na seção 5 "Largura", a frase "`width` é `vim.o.columns` com `laststatus = 3`" e, em "Texto final", o `%=` no caso `laststatus = 3`. O resto das seções 5 e 6 vale como está.
+
+### Fatos medidos (F20 a F24)
+
+Medidos pelo specker em 2026-11-20 num Neovim 0.12.3 embutido (`nvim --embed --headless --clean`, dirigido por RPC), com `columns = 100` e `laststatus = 3`, lendo a última linha com `screenstring()` e clicando com `nvim_input_mouse`.
+
+| #   | Fato                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Consequência                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| F20 | Com o foco num split ou num float, a linha global mostra a `statusline` local dessa janela, com `g:statusline_winid` igual a ela                                                                                                                                                                                                                                                                                                                                     | O mesmo `render` vale para os cinco layouts; a janela da faixa é `g:statusline_winid`                                           |
+| F21 | `nvim_win_get_position` (0-based) e `win_screenpos` (1-based) dão a mesma coluna. Num float com borda (`single`, `rounded` ou herdada de `'winborder'`), essa coluna é a da borda, e `nvim_win_get_width` é a largura do texto, sem as bordas. `nvim_win_get_config(win).border` vem como array de 8 itens (o 8º é a borda esquerda: `"│"` em `single`, `""` em `shadow`) ou `"none"`. Split `right` de 30 colunas numa tela de 100: coluna 70                       | Recuo = coluna da janela, mais 1 num float com borda esquerda                                                                   |
+| F22 | Um float com `col = 80` e `width = 60` numa tela de 100 colunas fica na coluna 80 com `nvim_win_get_width` = 60; o que passa da tela não aparece                                                                                                                                                                                                                                                                                                                     | A largura da faixa é limitada a `columns - recuo`                                                                               |
+| F23 | `%=` dentro de um grupo `%-N.N(...%)` não separa nada (o grupo só completa com espaços); um grupo com largura máxima e regiões `%N@...@` dentro some inteiro da linha. `%<` depois de um recuo de espaços, numa linha que passa de `columns`, corta o começo do lado esquerdo e põe `<` na primeira coluna da faixa; as regiões que sobram continuam clicáveis (minwid 2 e 3 chamados nas colunas de `high` e `accept edits`), e cliques nos espaços não chamam nada | A linha é montada com espaços calculados, sem `%=` e sem grupo; o corte usa `%<` e um preenchimento à direita até `columns`     |
+| F24 | Depois de `nvim_win_set_width`, de uma troca de `columns` e de um `nvim_win_set_config` que move um float, a linha global foi avaliada de novo com a posição e a largura novas, sem `redrawstatus` explícito                                                                                                                                                                                                                                                         | O Neovim já redesenha; os autocmds da seção "Redraw" garantem o mesmo nos casos não medidos, sem depender desse detalhe interno |
+
+### Design
+
+#### A faixa (`ui/status.lua`)
+
+```lua
+---@class ClaudinhoStatusBand
+---@field pad integer      -- colunas da linha global antes da faixa (0-based: a coluna da primeira célula da faixa)
+---@field width integer    -- largura da faixa, >= 1
+---@field columns integer  -- largura da linha global (`vim.o.columns`)
+
+function M.left_border(border) end   -- puro: 1 quando a borda esquerda de um float existe, senão 0
+function M.band(win) end             -- lê o editor; devolve ClaudinhoStatusBand, sem erro
+```
+
+`M.left_border(border)`: com `border` tabela de 8 itens e o 8º não vazio (string, ou tabela cujo `[1]` é string não vazia), `1`; qualquer outro valor (`nil`, `"none"`, string, array de outro tamanho, 8º vazio como em `shadow`) dá `0`. O Neovim exige uma célula por caractere de borda, então a borda esquerda tem sempre largura 1.
+
+`M.band(win)`, dentro de `pcall`:
+
+1. `col = nvim_win_get_position(win)[2]`: a coluna 0-based do canto esquerdo da janela (num float com borda, a da borda, F21).
+2. `cfg = nvim_win_get_config(win)`; float (`cfg.relative ~= ""`): `pad = col + M.left_border(cfg.border)`; split: `pad = col`. Splits não têm borda, e a coluna do separador vertical fica fora da janela (`right`: à esquerda dela, do lado do editor; `left`: à direita).
+3. `columns = vim.o.columns`; `pad = math.min(math.max(pad, 0), columns - 1)`; `width = math.max(1, math.min(nvim_win_get_width(win), columns - pad))`: uma janela mais larga que o que sobra da linha (F22) usa só o que aparece.
+4. Erro em qualquer chamada (janela fechada no meio do desenho): `{ pad = 0, width = columns, columns = columns }`, a linha toda, como antes do adendo. Um erro no `render` repetiria em todo redraw.
+
+#### Texto (`M.build` e `M.render`)
+
+`M.build(data, usage, width, now, band)` ganha o quinto argumento, opcional, e continua puro:
+
+- `band == nil`: o texto de hoje (`%=`, largura `width`), sem nenhuma mudança. É o caminho de `laststatus` 0, 1 e 2.
+- `band ~= nil`: `width` é ignorado; `M.layout(left_w, usage, band.width, now)` escolhe a variante (seção 5) pela largura da faixa. O texto é:
+
+```text
+<pad espaços> %< <itens da esquerda> <fill espaços> <itens de uso> <tail espaços>
+```
+
+| Parte               | Valor                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `left_w`, `right_w` | largura exibida (`strdisplaywidth`) do texto plano da esquerda e do uso escolhido (0 sem uso)       |
+| `fill`              | `math.max(0, band.width - left_w - right_w)`; com uso, é pelo menos `M.MIN_GAP` (regra de `layout`) |
+| `tail`              | `math.max(0, band.columns - band.pad - band.width)`                                                 |
+
+- Quando o lado esquerdo cabe, a linha tem exatamente `columns` células: o uso termina na última coluna da faixa e o resto fica em branco.
+- Quando o lado esquerdo sozinho passa da faixa (`left_w > band.width`, o uso já saiu pela seção 5), a linha passa de `columns` pela diferença, e o Neovim corta no `%<` o começo do lado esquerdo, com `<` na primeira coluna da faixa e o fim do lado esquerdo na última (F23), o mesmo corte que o Neovim faz com `laststatus=2`. O preenchimento `tail` é o que mantém o corte dentro da faixa também quando ela não está na borda direita da tela (`left`, `float`, `tab` dividido).
+- Sem lado esquerdo e sem uso: `""` (regra 54); a linha global fica toda em branco.
+- Regiões `%N@v:lua.ClaudinhoStatusClick@...%X` e cores `%$Grupo$...%*` como hoje. Os espaços ficam fora das regiões: um clique no recuo, no `fill` ou no `tail` não faz nada, como o clique no uso (regra 42).
+
+`M.render()`:
+
+```lua
+local win = vim.g.statusline_winid or vim.api.nvim_get_current_win()
+if vim.o.laststatus == 3 then
+  return M.build(data, windows, nil, now, M.band(win)) -- só desenha com o foco no Claude (F20)
+end
+return M.build(data, windows, vim.api.nvim_win_get_width(win), now) -- como hoje
+```
+
+Com `laststatus=3`, a linha global mostra a `statusline` local da janela em foco (F20), e só a janela do Claude tem a do plugin (`clear_copied_options`), então a faixa é sempre a da janela do Claude. Com o foco num arquivo, nada muda: a linha global é a do usuário.
+
+#### Por layout (`laststatus=3`, foco no Claude)
+
+| Layout   | Recuo (`pad`)                                                                                               | Largura da faixa                                                                         | Resto da linha global                                    |
+| -------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `right`  | a coluna da janela (`columns - largura`, F21: 70 com 100 e 30); o separador vertical fica do lado do editor | a largura da janela (`floor(columns * right.width)`, ou a que o diff ou o usuário deram) | em branco à esquerda, embaixo do editor                  |
+| `left`   | 0                                                                                                           | a largura da janela                                                                      | em branco à direita (a coluna do separador e o editor)   |
+| `bottom` | 0                                                                                                           | `columns` (a janela tem a largura toda)                                                  | nenhum: o texto visível é o de hoje, montado com espaços |
+| `float`  | a coluna do float, mais 1 com borda esquerda (inclusive a herdada de `'winborder'`)                         | a largura do texto do float, limitada a `columns - pad` (F22); a borda direita fica fora | em branco dos dois lados                                 |
+| `tab`    | a coluna da janela na aba do Neovim (0 sozinha)                                                             | `columns` sozinha; a largura da janela quando o usuário divide a aba                     | nenhum sozinha; com splits, em branco fora da janela     |
+
+O cálculo é sempre o da janela real (posição, borda e largura lidas a cada desenho), nunca a fórmula do layout: um diff que estreita a janela, um `:vertical resize` ou um split do usuário dentro da aba do layout `tab` já entram certos.
+
+#### Redraw (`ui/window.lua`)
+
+- Novo `WinResized` no augroup `ClaudinhoWindow`: com `vim.o.laststatus == 3` e a janela do Claude válida e atual, `redraw(win)` (o `nvim__redraw` de hoje, que redesenha a statusline e o winbar). Qualquer janela que mude de tamanho pode mover a do Claude, então o autocmd não filtra `v:event.windows`. Cobre `:vertical resize`, o diff que estreita ou devolve a largura, um split novo na aba do layout `tab` e um float redimensionado.
+- O `VimResized` de hoje, depois de `M.resize()`, faz o mesmo `redraw(win)` com `laststatus == 3`: com `columns` novo, a janela `right` muda de coluna sem mudar de largura (`winfixwidth`), e o float é recentrado.
+- F24 mostra que o Neovim já redesenha nesses casos; os dois pontos custam um redraw da statusline por evento e tiram a dependência desse detalhe. `teardown` já apaga o augroup inteiro.
+
+#### Config e diff
+
+- `config.lua`: `defaults.window.right.width` e `defaults.window.left.width` = `0.40`; os comentários dos padrões continuam; `bottom.height` e `float` não mudam. A resposta de valor inválido passa a dizer `using 0.4.` (vem do padrão). Um `width` do usuário passa como hoje; não há migração.
+- `diff.lua` `resolve_split_width_percentage`: o fallback fixo `0.30` passa a ler `require("claudinho.config").defaults.window[key].width` (`right` ou `left`, o lado em uso), fonte única do padrão; o comentário da função muda junto.
+
+#### Segurança, observabilidade e rollout
+
+Nada novo: o `render` só lê posição e largura de janela. Sem log novo (o `render` roda a cada redraw). Entra na mesma release `0.3.0`; reverter é reverter a Task 12a.
+
+### Alternativas consideradas
+
+| Decisão                              | Escolhida                                                              | Alternativas e por que não                                                                                                                                                                                                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onde pôr o status com `laststatus=3` | Na faixa da janela do Claude (decisão do usuário)                      | A linha toda (antes): o lado esquerdo fica embaixo do editor, longe da janela (o defeito do passo 1). Só trocar a largura pela da janela, sem recuo: no layout `right`, o status ficaria na ponta esquerda da tela, embaixo do editor                                                             |
+| Como alinhar dentro da faixa         | Espaços calculados, `%<` depois do recuo e preenchimento até `columns` | `%=` dentro de um grupo `%-N.N(...%)`: não separa dentro do grupo (F23). Grupo com largura máxima para o corte: com regiões de clique dentro, o grupo some (F23). Recuo com `%=` e sem preenchimento: o uso iria para a borda direita da tela, não da janela, em `left`, `float` e `tab` dividido |
+| Coluna da janela                     | `nvim_win_get_position` mais a borda esquerda de `nvim_win_get_config` | `vim.fn.win_screenpos`: o mesmo valor em 1-based (F21), sem ganho. `vim.fn.screenpos(win, lnum, col)`: depende de haver texto na linha e soma as colunas de número e de sinais                                                                                                                    |
+| Redraw na mudança de tamanho         | `WinResized` e `VimResized` com `laststatus == 3`                      | Só confiar no redraw do Neovim (F24): funciona hoje, mas é detalhe interno, não contrato. Redesenhar em todo `WinScrolled`: muito mais eventos, sem caso que precise                                                                                                                              |
+| Largura padrão                       | `0.40` (decisão do usuário)                                            | `0.30`: o status inteiro só cabe a partir de cerca de 204 colunas. Largura mínima em colunas: o padrão do plugin é uma fração da tela, e mudar o tipo da chave é outra feature                                                                                                                    |
+
+### Trade-offs
+
+- Com `laststatus=3`, a linha deixa de usar `%=` e vem com a largura exata, calculada no próprio desenho; posição e largura são lidas a cada `render`, então não há valor guardado que fique velho.
+- Numa faixa mais estreita que o lado esquerdo, o começo dele sai com `<`, como o Neovim já faz com `laststatus=2`; nunca por causa do uso (regra 58 intacta).
+- A janela padrão ocupa 40% da tela em vez de 30%; quem preferia `0.30` configura.
+
+### Testes
+
+| Arquivo                                        | Casos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/ui/status_spec.lua`                | `left_border`: `nil`, `"none"`, string `"single"`, 8 itens com `"│"`, 8 itens com `""` no 8º (`shadow`), 8º como `{ " ", "FloatShadow" }`, array de 4. `build` com `band`, medido com `nvim_eval_statusline(texto, { maxwidth = columns })`: `{ pad = 70, width = 30, columns = 100 }` dá 70 espaços, o primeiro item na coluna 71 e o uso terminando na 100; `{ pad = 0, width = 40, columns = 100 }` (`left`): o uso termina na coluna 40 e as 60 seguintes são espaços; `pad = 0`, `width = columns` (`bottom`, `tab`): o mesmo texto visível que `build` sem `band` com a mesma largura; as quatro variantes escolhidas por `band.width`, não por `columns` (`columns = 200`, `width = 50`: sai a hora); lado esquerdo maior que a faixa: sem uso, `<` na coluna `pad + 1` e o fim do lado esquerdo na coluna `pad + width`; só uso: termina na borda direita da faixa; sem dado e sem uso: `""`; `%` dobrado e `%$...$` só no item, como hoje; `build` sem `band`: os casos de hoje sem mudança. `band` com a API trocada no teste: split na direita e na esquerda, float sem borda, com `single` e com `shadow`, float que passa da tela (`width = columns - pad`), `pad >= columns` (`pad = columns - 1`, `width = 1`), erro numa chamada (a linha toda). `render`: com `laststatus = 3` usa a faixa de `g:statusline_winid`; com 0, 1 e 2, a chamada de hoje |
+| `tests/unit/config_spec.lua`                   | Padrões `right.width` e `left.width` = `0.40`; `bottom.height` e `float` iguais; valor inválido de `right.width` e `left.width` responde `using 0.4.` e vale `0.40`; `right.width = 0.30` e `left.width = 0.30` do usuário ficam `0.30`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `tests/unit/diff_split_width_spec.lua`         | Sem largura configurada, o fallback é `config.defaults.window.right.width` (`0.40`) e, com o layout `left`, o de `left`; os outros casos sem mudança                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `tests/integration/status_click_spec.lua`      | `laststatus=3`, foco no Claude: layouts `right`, `left`, `float` sem borda, `float` com `'winborder'` `single` e `bottom`: na última linha (`screenstring`), as colunas fora da faixa são espaços, o primeiro item começa na primeira coluna da faixa e o uso termina na última; os três cliques agem nas colunas da faixa; clique no recuo e no resto da linha não faz nada. Os casos de hoje com `laststatus=3` continuam, com `Child:cell` lendo a faixa (`status.band`) quando `laststatus == 3`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `tests/integration/criteria_status_spec.lua`   | Janela estreita com `laststatus=3` e foco no Claude: `columns = 200`, janela `right` com 60, 45 e 35 colunas: saem as horas, depois o `7d`, depois o `5h`, pela largura da janela; `:vertical resize` na janela do Claude e troca de `columns`: a linha global acompanha (posição e variante) sem outra ação; com `laststatus=2`, o texto é o mesmo de antes do adendo                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `tests/integration/window_spec.lua`            | `right` e `left` abrem com `floor(columns * 0.40)`; com `right.width = 0.30` do usuário, `0.30`; o augroup tem o `WinResized`, e `teardown` o remove; `WinResized` e `VimResized` com `laststatus=3` e foco no Claude chamam o redraw da janela; com `laststatus=2`, o `WinResized` não redesenha                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `tests/integration/diff_window_sizes_spec.lua` | "gives a Claude terminal it had to show again the idle width" espera `floor(columns * 0.40)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `tests/helpers/tui_child.lua` (apoio)          | `Child:cell` com `laststatus == 3`: `base` = `pad` da faixa e `width` = largura da faixa, em vez de 0 e `columns`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+| Decisão do adendo                                                            | Testes                                                                                                               |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1 (faixa, por layout, cliques, variantes, redraw, `laststatus` 0 a 2 iguais) | `status_spec` (`left_border`, `band`, `build`, `render`), `status_click_spec`, `criteria_status_spec`, `window_spec` |
+| 2 (padrão `0.40`, valor do usuário intacto)                                  | `config_spec`, `diff_split_width_spec`, `window_spec`, `diff_window_sizes_spec`                                      |
+
+### Ordem e verificação
+
+Task 12a, depois as linhas de adendo das Tasks 13 e 14 (`docs-writer`), depois a Task 15 do começo: gate, revisão de novo (`code-reviewer`) e o roteiro manual a partir do passo 1, com os passos 8 e 12 atualizados. Suítes: `check`, `unit`, `format`, `integration` (0.12.3, e 0.12.0 sob demanda) e `all`, como em [Verification](#verification).
+
+## Addendum 2026-11-21: uma linha no prompt é apagada com Ctrl-E e Ctrl-U
+
+### Origem
+
+Uso real depois da Task 12a ([log](log.md), último item da Task 15): com as sugestões ligadas (padrão), a sugestão cinza volta sempre que o texto do prompt é apagado (F2, Task 3), então o clique no esforço quase sempre respondia `clear the prompt first (gray suggestions count too)`. A sessão principal mediu no Claude Code 2.1.330 que uma linha apagada com Ctrl-U volta inteira com Ctrl-Y (F25). O plano ganhou as regras 66 a 76 (revisão 2026-11-21) e uma pergunta aberta (cursor no meio da linha), respondida aqui.
+
+### Decisão do usuário (2026-11-21)
+
+Muda a opção A da pergunta 3 ([Open questions](#open-questions)) só para as ações de esforço e de modelo. Quando o campo de prompt mostra exatamente uma linha de texto depois de `❯` + U+00A0, digitada ou sugestão cinza (`Try "..."` inclusive), essas ações apagam a linha antes do comando, em vez de recusar: o clique no esforço e no modelo, `:Claudinho select-effort`, `:Claudinho select-model` e o envio de `/model <valor>` no `on_choice`. A linha digitada continua recuperável: o Claude mostra `ctrl+y to paste deleted text`, e o Ctrl-Y a devolve. Com duas ou mais linhas, as ações continuam recusando com uma resposta. O resto da guarda não muda:
+
+- sem campo de prompt (diálogos, seletores, tela desconhecida): resposta `busy`;
+- vim NORMAL: resposta `vim`;
+- aba encerrada e nenhuma aba: as respostas de hoje;
+- o Shift+Tab (`mode-next`, clique no modo) continua indo por cima do texto, sem apagar nada;
+- a leitura e o envio continuam na mesma chamada (regra 12).
+
+A decisão fala em "Ctrl-U primeiro". O Ctrl-U do Claude apaga só do cursor até o começo da linha (F27), então o envio é Ctrl-E, Ctrl-U e o comando (`\x05\x15`). Essa é a opção (a) da pergunta 1 da revisão 2026-11-21 do plano, pedida pelo coordenador e sustentada por F28: a linha sai inteira e volta inteira, qualquer que seja a posição do cursor, que o plugin não consegue ler (F19).
+
+### Fatos medidos (F25 a F37)
+
+F25 foi medido pela sessão principal. F26 a F37 foram medidos pelo specker em 2026-11-21 com Claude Code 2.1.330 real, num terminal (`jobstart` com `term = true`) de um Neovim 0.12.3 headless (`nvim --clean --headless -l`), na pasta de rascunho com git `/tmp/rascunho` da Task 3, sem as variáveis de ambiente do Claude Code pai, com as teclas enviadas por `chansend` e o buffer lido depois de 300 a 1500 ms. Para F29, `editorMode: "vim"` entrou só naquela sessão, por um arquivo passado em `--settings`. `~/.claude/settings.json` não foi tocado e continua com `"editorMode": "normal"`, então não houve nada a desfazer. Duas sessões mandaram prompts curtos à API (F33 e F34).
+
+| #   | Fato                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Consequência                                                                                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F25 | (Sessão principal, 2.1.330.) `hello world` digitado e depois Ctrl-U: o prompt mostra a sugestão de novo, com a dica `ctrl+y to paste deleted text` acima de R1. `/effort` + Enter abre o seletor; Esc deixa o prompt em branco; Ctrl-Y devolve `hello world`. Com duas linhas (`linha um\` + Enter + `linha dois`), o Ctrl-U apaga só `linha dois`, um segundo Ctrl-U não apaga mais nada, e o Ctrl-Y devolve as duas                                                                                                                         | Uma linha pode ser apagada e recuperada; duas não (regra 70)                                                                                                                                                     |
+| F26 | Ctrl-U sobre a sugestão sozinha (início da sessão, ou depois de um Ctrl-U que apagou `abc`) não muda a tela. No início, não aparece dica, e o Ctrl-Y não cola nada. Depois de apagar `abc`, mais um Ctrl-U sobre a sugestão e depois Ctrl-Y devolvem `abc`: o que foi apagado antes não é sobrescrito                                                                                                                                                                                                                                         | Apagar uma sugestão não custa nada ao usuário. O Ctrl-Y nunca cola a sugestão                                                                                                                                    |
+| F27 | Em `hello world`, com o cursor 5 posições para a esquerda, o Ctrl-U apaga só `hello ` e deixa `world`. O Ctrl-Y devolve `hello world`                                                                                                                                                                                                                                                                                                                                                                                                         | Só o Ctrl-U não basta: o comando se juntaria ao resto da linha (pergunta 1 do plano)                                                                                                                             |
+| F28 | O Ctrl-E (`\x05`) não aceita a sugestão cinza, não muda um prompt em branco e só move o cursor num texto digitado. Nenhum efeito visível foi visto: nada abre e nada muda no rodapé. `\x05\x15` num único `chansend`, com o cursor no meio de `hello world`, apaga a linha inteira, e o Ctrl-Y a devolve inteira. Sobre a sugestão, `\x05\x15` não sobrescreve um `abc` apagado antes, que volta com Ctrl-Y. A tecla End (`\27[F`) + Ctrl-U deu o mesmo resultado, e Ctrl-U + Ctrl-K (`\x15\x0b`) também apaga tudo e devolve tudo com Ctrl-Y | `\x05\x15` apaga a linha inteira, com o cursor em qualquer ponto, sem efeito colateral                                                                                                                           |
+| F29 | No vim INSERT (`-- INSERT --` antes da linha de modo): o Ctrl-U apaga a linha, a dica aparece e o Ctrl-Y a devolve. `\x05\x15` com o cursor no meio apaga tudo, e o Ctrl-Y devolve tudo. `\x05\x15/effort\r` abre o seletor, e o Esc volta ao prompt em branco, ainda em INSERT. O Ctrl-Y devolve a linha                                                                                                                                                                                                                                     | No INSERT, o mesmo envio vale (o NORMAL continua recusado)                                                                                                                                                       |
+| F30 | Uma linha digitada de 162 caracteres, numa tela de 80 colunas, aparece em três linhas da tela: `❯<nbsp>` mais duas continuações que começam com dois espaços, o mesmo formato de um texto com várias linhas (F1). O Ctrl-U, o `\x05\x15` e o `\x01\x05\x15` apagam só a última linha da tela (`sit amet`) e deixam uma continuação vazia (`  `). O Ctrl-Y a devolve                                                                                                                                                                           | O Ctrl-U do Claude age sobre linhas da tela. Uma linha longa que quebra não pode ser apagada com um envio e não se separa de duas linhas no texto do buffer: ela recusa. Isso não é só conservador, é necessário |
+| F31 | Com `/eff` digitado (menu de `/` aberto, linhas do menu acima de R1), `\x05\x15/effort\r` abre o seletor. Com `@a` (menu de arquivos aberto), `\x05\x15` apaga a linha e fecha o menu                                                                                                                                                                                                                                                                                                                                                         | Os menus de autocompletar não atrapalham                                                                                                                                                                         |
+| F32 | `\x05\x15/effort\r` num único `chansend` abre o seletor sobre uma linha digitada, sobre a sugestão e sobre um prompt em branco. A dica `ctrl+y to paste deleted text` fica alinhada à direita, na linha acima de R1, ou na borda `▔` do seletor. O aviso de uso da conta (`You've used 82% of your weekly limit ...`) também aparece acima de R1                                                                                                                                                                                              | Um envio só, como hoje. A dica e o aviso ficam fora do campo e não mudam a leitura                                                                                                                               |
+| F33 | Com o Claude trabalhando (spinner, `esc to interrupt` no rodapé, prompt em branco), o Ctrl-U não muda nada. `abc` digitado e depois `\x05\x15` apagam a linha, o Ctrl-Y a devolve, e de novo `\x05\x15` a apaga. Em todos os casos, o spinner e a contagem de tokens continuam, e a resposta termina normalmente (43 s)                                                                                                                                                                                                                       | O Ctrl-E e o Ctrl-U não interrompem o trabalho. O que o `/effort` faz durante o trabalho não muda com este adendo (roteiro manual, passo 5)                                                                      |
+| F34 | Um texto colado de 13 linhas (bracketed paste) depois de um texto digitado aparece numa linha só: `...: [Pasted text #1 +12 lines]`. `\x05\x15` apaga a linha, e o Ctrl-Y devolve o marcador. Enviado depois disso, o prompt levou o texto colado inteiro: o Claude respondeu a última palavra dele                                                                                                                                                                                                                                           | O marcador de texto colado volta como estava e conta como uma linha (regra 72)                                                                                                                                   |
+| F35 | Logo depois da colagem, a linha de modo some, e o rodapé mostra só `  paste again to expand`                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Hoje `parse` daria `default` (campo reconhecido e sem linha de modo) e mostraria `manual`: o texto entra em `M.TRANSIENT`                                                                                        |
+| F36 | As sugestões medidas (`Try "create a util logging.py that…"`, `Try "how does <filepath> work?"`, `Try "edit <filepath> to…"`) cabem numa linha da tela, cortadas com `…`                                                                                                                                                                                                                                                                                                                                                                      | A sugestão cinza é uma linha e é apagada, então a dica sobre sugestões na resposta perde o sentido                                                                                                               |
+| F37 | Na primeira tentativa de F33, um texto de 79 caracteres com o `\r` no mesmo `chansend` não foi enviado: o texto ficou no prompt. Com o `\r` num `chansend` separado, foi enviado. A causa não foi investigada (provavelmente o Claude trata uma rajada longa como colagem). `\x05\x15/effort\r`, com 10 bytes, sempre funcionou                                                                                                                                                                                                               | Fora deste adendo: o `/model <valor>` de hoje já vai num envio só. O passo 6 do roteiro manual confere o valor mais longo de `config.models`                                                                     |
+
+### Design
+
+#### Leitura (`sources/tui_screen.lua`)
+
+`ClaudinhoScreen` ganha dois campos. `prompt` e `mode` não mudam, então o log de `session.read_mode` e o modo ao vivo ficam como estão.
+
+```lua
+---@field rows integer|nil      -- linhas da tela do campo de prompt: a linha de `❯<nbsp>` mais as continuações; nil sem campo
+---@field clearable boolean     -- prompt == "text", rows == 1 e nenhum marcador de M.UNSAFE_MARKERS
+```
+
+- Em `find_field`, `rows = 1 + #continuation`. Uma continuação vazia (`  `, F30 depois do Ctrl-U) conta, e a fixture a mantém. Uma linha que o terminal do Neovim entregue sem os dois espaços não é continuação, e o campo não é reconhecido (`busy`), que é a direção segura.
+- `M.UNSAFE_MARKERS = { "%[Image #%d+%]" }`: o marcador de imagem colada não foi medido (colar imagem precisa da área de transferência gráfica). Por "na dúvida" (regras 71 e 72), uma linha com ele não é `clearable`. O marcador de texto colado foi medido (F34) e não entra na lista.
+- `M.TRANSIENT` ganha `^paste again to expand` (F35).
+- O texto do prompt continua só dentro de `parse`. `rows` e `clearable` não carregam texto (regra 36).
+
+`M.ready(screen, need_empty)` -> `"ok" | "clear" | "text" | "busy"`:
+
+| Tela                                                                                                           | `need_empty = false` (modo) | `need_empty = true` (esforço, modelo)        |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------- |
+| `screen == nil` ou `prompt == nil`                                                                             | `busy`                      | `busy`                                       |
+| `prompt == "empty"` e `rows == 1`                                                                              | `ok`                        | `ok` (comando sem Ctrl-E e Ctrl-U, regra 67) |
+| `prompt == "empty"` e `rows >= 2` (só linhas em branco)                                                        | `ok`                        | `text`                                       |
+| `clearable`                                                                                                    | `ok`                        | `clear`                                      |
+| `prompt == "text"` e não `clearable` (duas ou mais linhas da tela, linha longa que quebra, marcador de imagem) | `ok`                        | `text`                                       |
+
+A linha "em branco com `rows >= 2`" é nova: antes ela dava `ok`, e o comando iria parar na última linha, depois de linhas em branco. Um Ctrl-U não a limpa (F25, F30), então ela recusa como duas linhas (regras 70 e 71).
+
+#### Guarda e envio (`tui_keys.lua`)
+
+```lua
+M.REPLIES = {
+  busy = "Claude %d: finish the open prompt in Claude first",
+  text = "Claude %d: clear the prompt first (only a single line is cleared for you)",
+  vim = "Claude %d: switch the Claude prompt to insert mode first",
+}
+M.SHIFT_TAB = "\27[Z"
+M.CLEAR_LINE = "\5\21" -- Ctrl-E (end of the line), Ctrl-U (delete to its start)
+
+---@return boolean ok
+---@return string|nil reply  -- quando não ok
+---@return boolean clear     -- ok, e a linha tem de ser apagada antes do comando
+function M.ready(s, need_empty) end
+```
+
+- `ready`: os passos de hoje (vim, depois a tela). O veredito `clear` vira `true, nil, true`, `ok` vira `true, nil, false`, e `text` vira a resposta `text`, com ou sem `terminal.prompt_suggestions`. `text_suggestions` sai de `M.REPLIES`, e `tui_keys` deixa de chamar `config.suggestions_off`. A sugestão é uma linha (F36) e agora é apagada, então a dica sobre texto cinza apontaria para um caso que não recusa mais. A resposta `text` cobre todos os casos que sobram (várias linhas, linha que quebra, imagem, linhas em branco).
+- `guarded_tab(need_empty)` devolve `s, clear`.
+- Envio, sempre um `send_to_terminal` só, sem nada entre a leitura e o `chansend` (regras 12 e 68). O `submit` acrescenta o `\r`, e `send_to_terminal` não mexe em `\5` nem em `\21` (só normaliza `\r` e usa bracketed paste com `\n`, que não aparece aqui):
+
+| Ação            | Veredito                                      | Bytes no canal                               |
+| --------------- | --------------------------------------------- | -------------------------------------------- |
+| `select_effort` | `ok`                                          | `/effort\r` (como hoje)                      |
+| `select_effort` | `clear`                                       | `\5\21/effort\r`                             |
+| `send_model(v)` | `ok`                                          | `/model <v>\r` (como hoje)                   |
+| `send_model(v)` | `clear`                                       | `\5\21/model <v>\r`                          |
+| `mode_next`     | `ok` (qualquer texto)                         | `\27[Z` (como hoje; nunca `\5\21`, regra 74) |
+| qualquer uma    | `busy`, `text`, `vim`, sem aba, aba encerrada | nada; nem o `\5\21` (regras 68 e 74)         |
+
+- Depois de enviar, `select_effort` mostra a janela com foco e em modo terminal, como hoje. O plugin não mostra resposta própria quando apaga (regra 69): a dica do Claude basta.
+- Observabilidade: com `clear`, `logger.debug("status", "guard: clear line")`, sem o texto. As recusas continuam com o motivo.
+
+#### `select-model` (`init.open_with_model`, regra 73)
+
+O código não muda. A primeira checagem, `tui_keys.ready(active, true)`, já dá `ok == true` com `clear`, então a escolha abre e nada é apagado (o terceiro valor é ignorado). Duas ou mais linhas recusam, e a escolha não abre. A segunda checagem é a de `send_model` no `on_choice`, na aba ativa naquele momento e com a tela daquele momento: em branco, só `/model`; uma linha, `\5\21/model`; duas ou mais, recusa. Cancelar não chama `send_model`, então nada é apagado. Só o comentário de documentação de `open_with_model` muda, para dizer isso.
+
+#### Clique (`ui/status.lua`)
+
+Não muda. O minwid 2 continua sem devolver o modo quando `select_effort` devolve `true`, com ou sem `\5\21`, porque o seletor toma a entrada. O minwid 1 também não muda, porque a escolha abre com uma linha no prompt.
+
+#### `terminal.prompt_suggestions`
+
+Fica como está: chave, padrão `true`, validação, `promptSuggestionEnabled = false` nos settings e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` no ambiente, só com `false` (regra 76). O sentido continua o de ligar ou desligar as sugestões cinza nas abas do plugin, uma preferência do usuário que vale por si. Ela só deixa de ser necessária para o clique no esforço e no modelo. `config.suggestions_off` continua, usada por `session.lua`. A tabela "Limites exatos dessa base" da seção 8 deixa de valer para esforço e modelo: com a sugestão ou o exemplo à vista, os dois apagam e enviam.
+
+#### Segurança, privacidade e rollout
+
+- Os únicos bytes novos são `\5\21`, sempre colados ao `/effort` ou ao `/model <valor>` no mesmo envio, e só com o campo reconhecido (regra 75: o modo shell `!` não é campo, F19). O comando de critério `rg -n "send_to_terminal\(" ...` da [Verification](#verification) continua achando as mesmas chamadas.
+- O texto apagado fica no Claude (o buffer do Ctrl-Y). O plugin nunca o lê, guarda nem cola de volta (regras 36 e 69).
+- Corrida residual (regra 12): uma tecla digitada entre a leitura e a chegada dos bytes cai na mesma linha e é apagada junto. Um Enter nesse intervalo enviaria o prompt antes, como já acontece hoje. A janela é de um redraw.
+- Sem flag. Entra na mesma release `0.3.0`, e reverter é reverter a Task 12b.
+
+### Telas medidas (base das fixtures de `2.1.330/`)
+
+Mesmas convenções da seção 11. Nas fixtures, a linha da statusline pessoal do usuário (`  Opus 5.5 ...`, que vem do `statusLine` do `~/.claude/settings.json`, já que a medição rodou o `claude` direto e não pelo relay) vira uma linha vazia, como o relay imprime. O aviso de uso da conta também sai. Réguas de 80 `─`, como nas fixtures de hoje.
+
+```text
+# hint_suggestion: Ctrl-U apagou "abc"; a sugestão voltou (F25, F26)
+                                                  ctrl+y to paste deleted text
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>Try "create a util logging.py that…"
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+# wrapped_line: uma linha de 162 caracteres (F30) -> rows 3
+                                                              ● high · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit
+  amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor
+  sit amet
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)
+
+# wrapped_after_ctrl_u: a mesma, depois de um Ctrl-U (a última linha é "  ", dois espaços) -> rows 3
+                                                  ctrl+y to paste deleted text
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit
+  amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor
+
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)
+
+# pasted_text: texto colado (F34, F35) -> rows 1, clearable, mode nil
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>Reply with only the last word of this paste: [Pasted text #1 +12 lines]
+────────────────────────────────────────────────────────────────────────────────
+
+  paste again to expand
+
+# vim_insert_line: vim INSERT com uma linha (F29) -> rows 1, clearable, mode auto
+                                                              ● high · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>hello world
+────────────────────────────────────────────────────────────────────────────────
+
+  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)
+
+# at_menu: menu de @ aberto (F31) -> rows 1, clearable
+    + a.lua
+    * backend-go (agent)          Go backend specialist. Use proactively when…
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>@a
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)
+
+# working_line: Claude trabalhando, uma linha digitada (F33) -> rows 1, clearable
+✽ Slithering… (3s · ↓ 92 tokens · thinking with high effort)
+                                                              ● high · /effort
+────────────────────────────────────────────────────────────────────────────────
+❯<nbsp>abc
+────────────────────────────────────────────────────────────────────────────────
+
+  ⏵⏵ auto mode on (shift+tab to cycle)
+```
+
+A tela de duas linhas é a `2.1.328/multiline.txt`, que já existe (`rows` 2).
+
+### Alternativas consideradas
+
+| Decisão                                                            | Escolhida                                                                                                                                   | Alternativas e por que não                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Texto no prompt com as sugestões ligadas (histórico da pergunta 3) | **D (2026-11-21, decisão do usuário):** a leitura de A (todo texto visível conta), e o esforço e o modelo apagam uma linha antes do comando | **A (2026-11-19, escolhida até aqui):** nunca manda teclas por cima de texto. Na prática, o clique no esforço quase nunca funcionava, porque a sugestão volta depois de qualquer apagamento (Origem). **B (recusada):** exceção para `Try "..."` com veto pela cor das células. Libera só o início da sessão e pode mandar teclas por cima de um texto digitado nesse formato com a janela escondida. **C (recusada):** cor das células como sinal geral. O cinza muda de estilo, texto digitado também tem cor, e nada se lê fora de um split visível (F17, F18) |
+| Como apagar a linha                                                | `\x05\x15` (Ctrl-E, Ctrl-U) antes do comando, no mesmo envio                                                                                | Só Ctrl-U (a decisão ao pé da letra): com o cursor no meio, o resto da linha se junta ao comando (F27). Ctrl-U + Ctrl-K: apaga tudo e o Ctrl-Y devolve tudo (F28), mas são dois apagamentos em vez de um movimento e um apagamento. Tecla End (`\27[F`): mesmo efeito (F28), mas a sequência muda com o modo do teclado do terminal (`\27OF` no modo de aplicação), e o Ctrl-E é um byte fixo. Recusar com o cursor fora do fim: o cursor só se lê com a janela em modo terminal (F19), então quase sempre recusaria                                              |
+| O que conta como uma linha                                         | Uma linha da tela (`rows == 1`), sem marcador de imagem                                                                                     | Linha lógica, separando a quebra de linha de uma linha nova: o texto do buffer não separa as duas (F30, mesmo formato de F1), e o Ctrl-U do Claude age sobre a linha da tela, então nem uma quebra reconhecida seria apagada com um envio. Repetir Ctrl-U por linha: um segundo Ctrl-U não sobe para a linha de cima (F25)                                                                                                                                                                                                                                        |
+| Resposta para várias linhas                                        | Uma só, `text`, sem a dica sobre sugestões                                                                                                  | Manter `text_suggestions`: a sugestão é uma linha (F36) e não recusa mais, então a dica enganaria. Respostas separadas para imagem e para linha que quebra: casos raros, e a frase única descreve o que o plugin faz                                                                                                                                                                                                                                                                                                                                              |
+| `terminal.prompt_suggestions`                                      | Fica como está                                                                                                                              | Remover a opção (ainda não saiu numa release): o usuário pode querer o prompt sem texto cinza por si, e a regra 76 a mantém. Mudar o padrão para `false`: recusado em 2026-11-19                                                                                                                                                                                                                                                                                                                                                                                  |
+
+### Trade-offs
+
+- O plugin passa a apagar texto do usuário. Em troca, o clique no esforço e no modelo funciona com a sugestão à vista. O texto volta com Ctrl-Y enquanto o usuário não apagar outra coisa no Claude. Apagar uma sugestão não toca no que foi apagado antes (F26, F28), e o plugin não avisa nada além da dica do próprio Claude.
+- Uma linha longa que quebra na tela recusa como duas linhas, mesmo sendo uma linha lógica (F30). Nesse caso, o usuário limpa o prompt.
+- O marcador de imagem recusa sem ter sido medido. Se o roteiro manual mostrar que ele volta com Ctrl-Y como o de texto colado, sai de `M.UNSAFE_MARKERS`, com um adendo.
+- O prompt só com linhas em branco (`rows >= 2`) passa a recusar no esforço e no modelo.
+- O Ctrl-E foi medido sem efeito visível nos estados vistos (sugestão, em branco, texto, menus de `/` e de `@`, vim INSERT, Claude trabalhando). Num estado novo do Claude em que o Ctrl-E faça outra coisa, a tela não mostraria o campo da forma esperada, e a guarda recusaria, ou o efeito ficaria limitado ao fim da linha.
+
+### Testes
+
+| Arquivo                                                          | Casos                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/sources/tui_screen_spec.lua`                         | `rows` e `clearable` em toda fixture de `2.1.328/`, `2.1.329/` e `2.1.330/` (tabela no spec, nenhuma sem expectativa): `typed_text`, `start_auto`, `suggestion_after_reply`, `suggestion_after_delete`, `working_text`, `hint_suggestion`, `pasted_text`, `vim_insert_line`, `at_menu`, `working_line` -> `rows` 1, `clearable`; `multiline` -> 2; `wrapped_line` e `wrapped_after_ctrl_u` -> 3, não `clearable`; campos vazios -> `rows` 1, não `clearable`; diálogos e seletores -> `rows` nil, não `clearable`. Linha com `[Image #1]` -> não `clearable`; com `[Pasted text #1 +12 lines]` -> `clearable`. `pasted_text` -> `mode` nil (`paste again to expand`). `ready`: as cinco linhas da tabela do adendo com `need_empty` `true` e `false`. `parse` sem erro com qualquer entrada, como hoje                                                                                                                                                                                                                                                                                          |
+| `tests/unit/tui_keys_spec.lua`                                   | Uma linha (digitada, `Try "..."`, sugestão depois de resposta, vim `INSERT`, `vim_mode` nil): `select_effort` chama `send_to_terminal` uma vez com `"\5\21/effort"` e o `submit` de hoje, mostra a janela com foco e entra em modo terminal; `send_model("x")` uma vez com `"\5\21/model x"`. Prompt em branco: `"/effort"` e `"/model x"`, sem prefixo. Duas linhas, linha que quebra, imagem, só linhas em branco: resposta `Claude 1: clear the prompt first (only a single line is cleared for you)`, nada enviado, com `prompt_suggestions` `true` e `false` (a mesma resposta). `vim_mode` `NORMAL` com uma linha: resposta `vim`, nada enviado. Diálogo: `busy`, nada enviado. `mode_next` com uma linha e com duas: só `"\27[Z"` sem `submit`. Sem aba e aba encerrada: as respostas de hoje. `M.REPLIES` tem exatamente `busy`, `text` e `vim`. `config.suggestions_off` não é chamada (spy). `M.ready` devolve `true, nil, true` com uma linha. Leitura e envio na mesma chamada (spy de ordem, nenhum `schedule` entre os dois). O logger recebe `guard: clear line` e nunca o texto |
+| `tests/unit/init_spec.lua`                                       | `open_with_model` com uma linha: a escolha abre e nada é enviado; com duas linhas: resposta `text` e a escolha não abre. `on_choice`: tela com uma linha no momento -> `send_model` envia `"\5\21/model <v>"`; em branco -> `"/model <v>"`; duas linhas -> resposta e nada enviado; troca de aba no meio: vale a tela da aba ativa no momento. Cancelar: nada enviado. Os casos de hoje continuam                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `tests/integration/criteria_status_spec.lua`                     | Com o stub de TUI: telas `2.1.328/typed_text` e `2.1.328/start_auto` -> `select-effort` grava no log de bytes exatamente `\5\21/effort\r` e o stub desenha o seletor; `2.1.328/multiline` e `2.1.330/wrapped_line` -> log vazio e a resposta `text`; `prompt_suggestions = false` com `start_no_suggestion` -> `/effort\r`, sem `\5\21`; `mode-next` sobre `typed_text` -> só `\27[Z`. O caso de hoje que espera `text_suggestions` passa a esperar o envio com `\5\21` sobre uma linha e a resposta `text` sobre duas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `tests/integration/status_click_spec.lua`                        | Com `laststatus` 2 e 3 e a tela `typed_text`: o clique no esforço grava `\5\21/effort\r`, e a janela do Claude fica em modo terminal; o clique no modelo abre a escolha com o log vazio, e escolher grava `\5\21/model <v>\r`; com `multiline`, o clique no esforço responde e o modo terminal volta (a ação devolveu `false`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `tests/bin/claude_tui.lua`, `tests/helpers/tui_stub.lua` (apoio) | Só se preciso: o roteiro do stub reconhece `/effort\r` pelo fim dos bytes recebidos, o que já cobre `\5\21/effort\r`. As telas de `2.1.330/` são pedidas pelo caminho com a versão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+| Regras do plano (revisão 2026-11-21) | Testes                                                                                                                                                      |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 66, 67                               | `tui_keys_spec`, `criteria_status_spec`, `status_click_spec`                                                                                                |
+| 68                                   | `tui_keys_spec` (spy de ordem; nada enviado na recusa)                                                                                                      |
+| 69                                   | `tui_keys_spec` (sem resposta ao apagar; logger sem texto), F25, F26, F28, roteiro manual passo 4                                                           |
+| 70, 71                               | `tui_screen_spec` (`rows`, `wrapped_line`), `tui_keys_spec`, `criteria_status_spec`                                                                         |
+| 72                                   | `tui_screen_spec` (texto colado `clearable`, imagem não), F34                                                                                               |
+| 73                                   | `init_spec`                                                                                                                                                 |
+| 74                                   | `tui_keys_spec` (`busy`, `vim`, `mode_next` sem `\5\21`), `criteria_status_spec`                                                                            |
+| 75                                   | `tui_screen_spec` (modo shell não é campo, já existente)                                                                                                    |
+| 76                                   | `tui_keys_spec` (mesma resposta com `prompt_suggestions` `true` e `false`), `criteria_status_spec` (`false` em branco sem `\5\21`), roteiro manual passo 14 |
+
+### Ordem e verificação
+
+Primeiro a Task 12b. Depois as linhas de adendo das Tasks 13 e 14 (`docs-writer`). Depois a Task 15 do começo: gate, revisão de novo (`code-reviewer` e `security-reviewer`, porque a feature manda teclas novas à TUI) e o roteiro manual a partir do passo 1, com os passos 4, 5, 6 e 14 atualizados. Suítes: `check`, `unit`, `format`, `integration` (0.12.3, e 0.12.0 sob demanda) e `all`, como em [Verification](#verification).

@@ -569,6 +569,8 @@ function M.setup_autocmds()
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = group,
     callback = function()
+      -- Only the clock stops: the usage value is kept, and `kill_all` does not touch it.
+      require("claudinho.usage").stop()
       M.kill_all()
     end,
   })

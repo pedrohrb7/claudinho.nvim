@@ -13,6 +13,8 @@
 - Com as variáveis `CLAUDINHO_*` e `CLAUDE_CODE_SSE_PORT` removidas do ambiente, o arquivo passa (9 passaram, 0 falhas, 0 erros).
 - Não é causado pela Task 23 (arquivos não alterados).
 
+- Visto de novo (2026-11-20, feature status-interativo, Task 1 test-runner e Task 8 lua agent): falha em `session_spec.lua:84` (`assert.is_nil(vim.env.CLAUDINHO_PORT)` recebeu "38525") quando o shell exporta `CLAUDINHO_PORT`, `CLAUDINHO_TOKEN` ou `CLAUDE_CODE_SSE_PORT`, por exemplo numa shell do Claude Code. Também falha no HEAD de base a7f6b5a. O spec asserta no `vim.env` real em vez de limpar as variáveis ele mesmo.
+
 ## Steps to reproduce
 
 1. Em um shell com `CLAUDINHO_PORT=36464` exportado, rodar `./scripts/run_integration_tests_individually.sh` (ou o arquivo `session_spec.lua` com o ambiente do runner).

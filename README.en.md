@@ -50,25 +50,27 @@ With lazy.nvim, the same mapping goes in `keys`, with `mode = "x"`:
 
 `:Claudinho` with no subcommand is the same as `:Claudinho toggle`. The command completes the subcommands, the tab numbers (for `tab`, `tab-close` and `tab-restart`) and files (for `add`). An unknown subcommand shows an error with the list of valid ones.
 
-| Subcommand                 | What it does                                                                                                                                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `toggle`                   | Hides the window if it is visible; otherwise shows it. With no tabs, creates tab 1                                                                                       |
-| `open`                     | Shows the window and focuses the terminal (already visible: only focuses). With no tabs, creates tab 1                                                                   |
-| `hide`                     | Hides the window. The session keeps running                                                                                                                              |
-| `focus`                    | Shows and focuses the window; with it focused, hides it. With no tabs, creates tab 1                                                                                     |
-| `new`                      | Creates a new tab, with the lowest free number, in Neovim's current directory (`:pwd`)                                                                                   |
-| `tab <n>`                  | Activates tab `n` and shows the window                                                                                                                                   |
-| `tab-next`, `tab-prev`     | Activate the next or the previous tab (they wrap around)                                                                                                                 |
-| `tab-close [n]`            | Ends tab `n`, or the active one without a number: rejects its diffs, ends the process and removes the lock file. Asks no confirmation                                    |
-| `tab-restart <n>`          | Reopens Claude in an ended tab, with the same number and in the same directory, resuming the conversation (`--resume`) when it is known. On a running tab, it only warns |
-| `kill-all`                 | Ends every tab, rejects every diff and closes the window. Asks no confirmation                                                                                           |
-| `send`                     | Sends the visual selection (or the files selected in the tree) as an @-mention to the active tab                                                                         |
-| `add {file} [start] [end]` | Adds a file (and, optionally, a line range) to the context of the active tab                                                                                             |
-| `tree-add`                 | Adds the file (or the selected files) of the tree to the context                                                                                                         |
-| `send-text {text}`         | Types the text in the terminal of the active tab and submits it. `:Claudinho! send-text {text}` or `send-text! {text}` only inserts it, without submitting               |
-| `diff-accept`, `diff-deny` | Accept or reject the diff of the current window                                                                                                                          |
-| `close-all-diffs`          | Closes the diffs Claudinho itself opened, in every tab; requests waiting for a tab to be activated are rejected                                                          |
-| `select-model`             | Picks a model (the `models` list). With a running tab, sends `/model <value>` to it; with no tabs, creates tab 1 with `claude --model <value>`                           |
+| Subcommand                 | What it does                                                                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toggle`                   | Hides the window if it is visible; otherwise shows it. With no tabs, creates tab 1                                                                                                     |
+| `open`                     | Shows the window and focuses the terminal (already visible: only focuses). With no tabs, creates tab 1                                                                                 |
+| `hide`                     | Hides the window. The session keeps running                                                                                                                                            |
+| `focus`                    | Shows and focuses the window; with it focused, hides it. With no tabs, creates tab 1                                                                                                   |
+| `new`                      | Creates a new tab, with the lowest free number, in Neovim's current directory (`:pwd`)                                                                                                 |
+| `tab <n>`                  | Activates tab `n` and shows the window                                                                                                                                                 |
+| `tab-next`, `tab-prev`     | Activate the next or the previous tab (they wrap around)                                                                                                                               |
+| `tab-close [n]`            | Ends tab `n`, or the active one without a number: rejects its diffs, ends the process and removes the lock file. Asks no confirmation                                                  |
+| `tab-restart <n>`          | Reopens Claude in an ended tab, with the same number and in the same directory, resuming the conversation (`--resume`) when it is known. On a running tab, it only warns               |
+| `kill-all`                 | Ends every tab, rejects every diff and closes the window. Asks no confirmation                                                                                                         |
+| `send`                     | Sends the visual selection (or the files selected in the tree) as an @-mention to the active tab                                                                                       |
+| `add {file} [start] [end]` | Adds a file (and, optionally, a line range) to the context of the active tab                                                                                                           |
+| `tree-add`                 | Adds the file (or the selected files) of the tree to the context                                                                                                                       |
+| `send-text {text}`         | Types the text in the terminal of the active tab and submits it. `:Claudinho! send-text {text}` or `send-text! {text}` only inserts it, without submitting                             |
+| `diff-accept`, `diff-deny` | Accept or reject the diff of the current window                                                                                                                                        |
+| `close-all-diffs`          | Closes the diffs Claudinho itself opened, in every tab; requests waiting for a tab to be activated are rejected                                                                        |
+| `select-model`             | Picks a model (the `models` list). With a running tab, sends `/model <value>` to it, after the [guard](#the-key-guard); with no tabs, creates tab 1 with `claude --model <value>`      |
+| `select-effort`            | Sends `/effort` to the active tab, after the [guard](#the-key-guard), shows the window, focuses the terminal and leaves Claude's effort picker open. With no tabs, it only replies     |
+| `mode-next`                | Sends Shift+Tab to the active tab, after the [guard](#the-key-guard): Claude moves to the next permission mode. It neither shows nor focuses the window. With no tabs, it only replies |
 
 `send`, `add` and `tree-add` with no tab create tab 1 and deliver the @-mention once it connects. With the active tab ended, they reply `Claude <n> has exited; run :Claudinho tab-restart <n>` and send nothing. Sends go to the active tab only: the other tabs receive nothing from the editor.
 
@@ -84,13 +86,74 @@ The winbar of the window is the tab bar, in every layout: `<n> <title>` for each
 - `[exited]`: the process of the tab ended. The tab stays in the bar with its final output visible, and no tab closes by itself. Use `:Claudinho tab-restart <n>` to reopen it or `:Claudinho tab-close <n>` to remove it.
 - Highlight groups (they only set defaults, so you can override them): `ClaudinhoTabActive` (links to `TabLineSel`), `ClaudinhoTab` (`TabLine`), `ClaudinhoTabMark` (`WarningMsg`), `ClaudinhoTabExited` (`Comment`), `ClaudinhoTabNew` (`TabLine`) and `ClaudinhoTabFill` (`TabLineFill`).
 
-The statusline of the window shows the status of the active tab, drawn by Neovim: the model with its version, the effort and the mode, separated by `·` (for example `Opus 5.5 · high · plan`). An item with no data is left out; with no data at all, the statusline is empty. The Claude TUI does not repeat the status.
+The statusline of the window shows the status of the active tab, drawn by Neovim: the model with its version, the effort and the mode, separated by `·` (for example `Opus 5.5 · high · plan`), and, at the right end, the usage limits of the account (see [Usage limits](#usage-limits)). An item with no data is left out; with no data at all, the statusline is empty. The Claude TUI does not repeat the status. The three items on the left react to clicks (see [Clicks](#clicks-on-the-statusline)).
 
-| Item   | Where it comes from                                                                                                                                                                                                                               |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model  | The model name Claude reports; the version, when missing from the name, comes from the id (`claude-opus-5-5` becomes `Opus 5.5`)                                                                                                                  |
-| Effort | The `effort.level` Claude reports (`low`, `medium`, `high`, `xhigh`, `max`), as it comes                                                                                                                                                          |
-| Mode   | `permission_mode` of the last hook of the session: `default` and `manual` show `manual`; `plan`, `auto`, `accept edits` (`acceptEdits`), `don't ask` (`dontAsk`) and `bypass permissions` (`bypassPermissions`); any other value shows as it came |
+| Item   | Where it comes from                                                                                                                                                                                                                                                                                                                                |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model  | The model name Claude reports; the version, when missing from the name, comes from the id (`claude-opus-5-5` becomes `Opus 5.5`)                                                                                                                                                                                                                   |
+| Effort | The `effort.level` Claude reports (`low`, `medium`, `high`, `xhigh`, `max`), as it comes                                                                                                                                                                                                                                                           |
+| Mode   | The mode line of the footer of the tab's own TUI, read at every statusline update and every hook (the hook carries the `permission_mode`): `default` and `manual` show `manual`; `plan`, `auto`, `accept edits` (`acceptEdits`), `don't ask` (`dontAsk`) and `bypass permissions` (`bypassPermissions`); any other value or label shows as it came |
+
+### Clicks on the statusline
+
+The left button on the three items on the left acts on the active tab; the right and middle buttons do nothing, and the usage items are not clickable. Since the statusline shows only when `laststatus` displays it, clicks work only then. With `laststatus=3` and the focus in the Claude window, the status occupies only the columns of that window: model, effort and mode at its left edge, the usage at its right edge, and the rest of the global line blank. A click on the blank part does nothing (and takes terminal mode away, as any click outside a region).
+
+| Item   | What the click does                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------- |
+| Model  | Opens the model choice, the same as `:Claudinho select-model`                                                       |
+| Effort | The same as `:Claudinho select-effort`: sends `/effort`, focuses the terminal and leaves Claude's picker open       |
+| Mode   | The same as `:Claudinho mode-next`: Claude moves to the next mode; the status changes when Claude confirms the mode |
+
+A click takes Neovim out of terminal mode. The plugin gives the mode back after the action: always on the mode click, and on the other two when the action opened no choice and sent no `/effort` (for example, when the guard refused). All three clicks go through the [guard](#the-key-guard) and show the same replies as the subcommands.
+
+### Usage limits
+
+The right end of the statusline shows the limits of the account, in the format `5h 23% (14:30) · 7d 41% (Mon 09:00)`: the usage of the 5 hour and the weekly window, with the time each one resets, in Neovim's time zone. The plugin only shows what Claude reports; it computes nothing.
+
+| When the window resets          | Format            | Example       |
+| ------------------------------- | ----------------- | ------------- |
+| Today                           | `HH:MM`           | `14:30`       |
+| In 1 to 6 days (calendar dates) | `<Ddd> HH:MM`     | `Mon 09:00`   |
+| In 7 days or more               | `<Mmm> <D> HH:MM` | `Dec 3 09:00` |
+
+Day and month names are always English, whatever the locale. A window without a valid time shows only the percentage (`5h 23%`). An item disappears within 1 s after its window resets, also after the computer was suspended.
+
+- **Colors.** From `80%` on, the item (only it, not the separator) uses the `ClaudinhoUsageWarn` group; from `95%` on, `ClaudinhoUsageError`. The threshold applies to the rounded percentage. The groups link to `DiagnosticWarn` and `DiagnosticError` and only set the default, so you can override them, including in your own `ColorScheme` autocmd:
+
+```lua
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    vim.api.nvim_set_hl(0, "ClaudinhoUsageWarn", { fg = "#e0af68" })
+    vim.api.nvim_set_hl(0, "ClaudinhoUsageError", { fg = "#f7768e", bold = true })
+  end,
+})
+```
+
+- **Narrow window.** When the status and the usage do not fit together, the usage drops the times first, then `7d`, then `5h`. The left side is never cut because of the usage. The count uses the width of the Claude window, also with `laststatus=3`; at the 0.40 default, the full status fits from about 155 screen columns.
+- **One value for all tabs.** Usage belongs to the account, not to the tab: the most recent data, from any tab, wins, and it stays in memory only. Out-of-range values (a percentage above 1000, a reset time outside a plausible range) are ignored; `spend_limit` is not shown.
+- **Who gets it.** Claude reports the limits only to claude.ai subscribers (Pro, Max and Ultra), and only after the first account data of the session. Without it, the right end stays empty. The `statusLine` of your `~/.claude/settings.json` does not run in the plugin's tabs (the plugin's own overrides it); the 5 hour and weekly usage comes from the plugin.
+
+### The key guard
+
+`select-effort`, `mode-next`, `select-model` and the clicks send keys to the Claude TUI. Before that, the plugin reads the tab's screen (even with the window hidden) and sends only when it is the expected one. What it expects to see:
+
+- The prompt field in view: a line that starts with `❯` and a non-breaking space, between two lines of `─`. A dialog (permission, plan approval, folder trust) or a picker (`/model`, `/effort`, `/config`) hides that field, and the guard refuses.
+- For `select-effort` and `select-model`, an empty prompt or exactly one row of text, typed or one of Claude's gray suggestions (the screen does not tell the color). Whenever the prompt has exactly one row, empty or with text, the plugin sends Ctrl-E and Ctrl-U in the same write as `/effort` or `/model`; on an empty row this has no effect, and Ctrl-Y still gives back an earlier deleted text (a typed line included), and Claude shows the hint. `select-model` clears only when a model is chosen, so cancelling clears nothing. `mode-next` (Shift+Tab) never clears and accepts text in the prompt.
+- With the vim mode of Claude's prompt on (`editorMode: "vim"`), `select-effort` and `select-model` need the `-- INSERT --` marker in Claude's footer. Without it (NORMAL mode, the moment right after an Esc, or the vim mode indicator hidden) they refuse with the vim reply. `mode-next` is not affected.
+
+When it refuses, nothing is sent and a reply shows (always visible; `<n>` is the tab number):
+
+| Situation                                                               | Reply                                                                        |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Dialog or picker open, or screen not recognized                         | `Claude <n>: finish the open prompt in Claude first`                         |
+| Two or more rows (blank or not) or an `[Image #N]` marker in the prompt | `Claude <n>: clear the prompt first (only a single line is cleared for you)` |
+| Prompt vim mode not INSERT                                              | `Claude <n>: switch the Claude prompt to insert mode first`                  |
+
+`select-model` goes through the guard before opening the choice and again when you pick, on the tab that is active at that moment. It never opens a second choice while the first is open. With no tabs, it opens the choice without a guard and the choice creates tab 1 with `--model`.
+
+A long line that wraps on the screen counts as two rows and is refused. `terminal.prompt_suggestions = false` still turns the suggestions off, but it is no longer needed for the effort and model clicks. See the [configuration](#configuration).
+
+The check and the send happen in the same step, with nothing in between, but the TUI may open a dialog between its last draw and the arrival of the keys: that one-redraw window is a residual risk (see [Limitations](#limitations)).
 
 To get this, each tab starts with `claude --settings <file>`, a temporary file generated for it alone, with the statusline and three hooks (`SessionStart`, `UserPromptSubmit` and `Stop`) that pass the data on to Neovim. The hooks only observe: they never block anything. Your user and project settings still apply, and the plugin hooks add to yours; only `statusLine` is overridden. The plugin never writes to `~/.claude/settings.json`, to `~/.claude.json` or to the project's `.claude/`, and it deletes the tab's file when the tab closes.
 
@@ -102,8 +165,8 @@ Leaving Neovim is the same as `kill-all`, with no questions: pending diffs are r
 
 | Layout   | Where it sits                                                            | Size (config, default)                   |
 | -------- | ------------------------------------------------------------------------ | ---------------------------------------- |
-| `right`  | Vertical split on the right edge, full height, beside every editor split | Width, `window.right.width` = 0.30       |
-| `left`   | Vertical split on the left edge, full height, beside every editor split  | Width, `window.left.width` = 0.30        |
+| `right`  | Vertical split on the right edge, full height, beside every editor split | Width, `window.right.width` = 0.40       |
+| `left`   | Vertical split on the left edge, full height, beside every editor split  | Width, `window.left.width` = 0.40        |
 | `bottom` | Horizontal split on the bottom edge, full width                          | Height, `window.bottom.height` = 0.30    |
 | `float`  | Centered floating window                                                 | `window.float.width` and `height` = 0.80 |
 | `tab`    | A Neovim tab of its own, with the window filling the whole tab           | -                                        |
@@ -134,11 +197,11 @@ require("claudinho").setup({
   window = {
     layout = "right",        -- "right" | "left" | "bottom" | "float" | "tab"
     right = {
-      width = 0.30,          -- fraction of the editor width, in (0, 1)
+      width = 0.40,          -- fraction of the editor width, in (0, 1)
       diff_width = nil,      -- nil or a fraction in (0, 1): width while a diff is open
     },
     left = {
-      width = 0.30,          -- as right.width, with the "left" layout
+      width = 0.40,          -- as right.width, with the "left" layout
       diff_width = nil,      -- as right.diff_width, with the "left" layout
     },
     bottom = { height = 0.30 },
@@ -170,6 +233,7 @@ require("claudinho").setup({
   terminal = {
     auto_insert = true,        -- enters terminal mode when focusing a running tab
     fix_streamed_paste = "auto", -- true | false | "auto"
+    prompt_suggestions = true,   -- false starts the tabs without Claude's prompt suggestions
   },
 })
 ```
@@ -180,7 +244,8 @@ Notes:
 - Claude always runs in Neovim's terminal, in the window of `window.layout`. There are no other terminal providers.
 - A new tab always starts in Neovim's current directory (`:pwd`, the one of the current window). No option changes that.
 - `terminal_cmd` may have arguments (`"claude --verbose"`); its first word must be an executable, otherwise the tab is not created and an error shows.
-- `terminal.auto_insert` and `terminal.fix_streamed_paste` are the only keys of `terminal`; they are read as they come, without going into the defaults.
+- `terminal.auto_insert` and `terminal.fix_streamed_paste` are read as they come, without going into the defaults; `terminal.prompt_suggestions` is the only `terminal` key with a default (`true`).
+- `terminal.prompt_suggestions`: with `true`, the plugin leaves Claude's prompt suggestions alone (the gray example at the start and the suggestions after answers, as always; your settings, `/config` and `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` apply). With `false`, the plugin's tabs start without suggestions: the plugin sets `promptSuggestionEnabled = false` in the tab's settings file and `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` in its environment, this only removes the gray text from the prompt; the effort and model clicks do not depend on it (the [guard](#the-key-guard) clears one row). A `config.env` entry with that variable beats the option, and a managed settings file that turns suggestions on beats the file. It applies to new tabs and to `tab-restart`. A value that is not a boolean goes back to `true`, with an error message.
 - `diff_opts.auto_resize_terminal` applies to the `right` and `left` layouts: the plugin resizes the Claude window during the diff (using `diff_width`, or the normal width) and restores it on close.
 - With `vim.g.claudinho_auto_setup = { ... }` set before the `plugin/` files run, Claudinho runs `setup()` by itself with that table.
 
@@ -197,6 +262,8 @@ No keymap is created by default. With `keymaps = { preset = true }`, `setup()` m
 | `<leader>a1` to `<leader>a9` | n    | `:Claudinho tab 1` to `:Claudinho tab 9`         |
 | `<leader>ax`                 | n    | `:Claudinho tab-close`                           |
 | `<leader>am`                 | n    | `:Claudinho select-model`                        |
+| `<leader>ae`                 | n    | `:Claudinho select-effort`                       |
+| `<leader>ap`                 | n    | `:Claudinho mode-next`                           |
 | `<leader>ab`                 | n    | `:Claudinho add %` (the current buffer)          |
 | `<leader>as`                 | x    | `:Claudinho send` (the visual selection)         |
 | `<leader>aa`, `<leader>ad`   | n    | `:Claudinho diff-accept`, `:Claudinho diff-deny` |
@@ -215,10 +282,14 @@ The texts are in English, as plugin messages.
 
 ## Limitations
 
-- The mode shows only after the first prompt of the session, and changes at the next prompt or end of turn: Claude does not report it to the statusline.
+- The mode comes from the mode line of the TUI footer. A label the plugin does not know shows as it came. If a Claude version changes the footer format, the status keeps the last mode and the guard refuses the keys (`finish the open prompt in Claude first`) until the plugin is updated. With the prompt vim mode on, the plugin knows NORMAL only from the last statusline data: a switch to NORMAL less than 300 ms before a key may go unseen by the status, but `select-effort` and `select-model` also need the `-- INSERT --` marker on the screen, so they refuse then (the safe side).
+- Ctrl-Y gives the cleared line back only if nothing else was deleted after it.
+- The guard does not remove the race: the TUI may open a dialog between its last draw and the arrival of the keys, and then they land on the dialog. The window is one redraw.
+- Usage changes only when a plugin tab receives account data, so usage spent outside Claudinho shows late. With different accounts in different tabs (`/login` in one), the last one to arrive wins and the numbers alternate. A gateway's `spend_limit` is not shown.
+- `select-model` relies on the `vim.ui.select` picker calling `on_choice(nil)` on cancel (the default, telescope, fzf-lua, snacks, mini.pick and dressing do). A picker that does not leaves the model choice locked until Neovim restarts.
 - With the plugin statusline, the Claude TUI hides footer hints such as `esc to interrupt`.
 - The status stays empty while the folder has no accepted trust in Claude, and also with `disableAllHooks` or `allowManagedHooksOnly` in the settings. Tabs work the same, only without the status.
-- With `laststatus=3`, the statusline of the Claude window only shows while it is focused; with `laststatus=0`, never.
+- With `laststatus=3`, the statusline of the Claude window only shows while it is focused, and only in the columns of that window; with `laststatus=0`, never.
 - Reloading the plugin modules with open tabs is not supported: the in-memory state is lost and the old tabs only close with Neovim.
 - With modified buffers, `:wqa` writes them and stops once with E948, with the tabs and diffs intact; run `:wqa` or `:qa` again to leave. `:qa` with modified buffers gives E37/E162 and keeps the tabs; `:qa!` leaves and ends the tabs.
 - The token of each tab sits in the environment of the Claude process and its children (`CLAUDINHO_TOKEN`), the same boundary as the lock file, which your user already reads.

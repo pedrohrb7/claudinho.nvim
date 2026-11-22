@@ -43,11 +43,11 @@ M.defaults = {
   window = {
     layout = "right", -- "right", "left", "bottom", "float" or "tab"
     right = {
-      width = 0.30, -- fraction of the editor width, in (0, 1)
+      width = 0.40, -- fraction of the editor width, in (0, 1)
       diff_width = nil, -- nil, or a fraction in (0, 1): width while a diff is open
     },
     left = {
-      width = 0.30, -- as `right.width`, used with the "left" layout
+      width = 0.40, -- as `right.width`, used with the "left" layout
       diff_width = nil, -- as `right.diff_width`, used with the "left" layout
     },
     bottom = { height = 0.30 },
@@ -58,7 +58,9 @@ M.defaults = {
   notify = false, -- informative notifications (errors and replies always show)
   -- `auto_insert` and `fix_streamed_paste` are read as they come: absent means the behavior of today (`auto_insert`
   -- on, `fix_streamed_paste = "auto"`). Kept here instead of requiring claudinho.terminal during config.apply().
-  terminal = {},
+  -- `prompt_suggestions`: false starts the tabs without Claude's prompt suggestions; true leaves them as Claude has
+  -- them.
+  terminal = { prompt_suggestions = true },
 }
 
 ---@class ClaudinhoRemovedOption
@@ -428,6 +430,17 @@ function M.normalize_new_keys(config)
   check(keymaps, "preset", "keymaps.preset", defaults.keymaps.preset, is_boolean)
 
   check(config, "notify", "notify", defaults.notify, is_boolean)
+
+  -- A `terminal` that is not a table keeps the answer of `validate` ("terminal must be a table").
+  if type(config.terminal) == "table" then
+    check(
+      config.terminal,
+      "prompt_suggestions",
+      "terminal.prompt_suggestions",
+      defaults.terminal.prompt_suggestions,
+      is_boolean
+    )
+  end
 end
 
 ---The configuration of the running plugin, or the defaults before `setup`. It reads the plugin state without loading
@@ -437,6 +450,14 @@ function M.current()
   local plugin = package.loaded["claudinho"]
   local config = type(plugin) == "table" and type(plugin.state) == "table" and plugin.state.config or nil
   return type(config) == "table" and config or M.defaults
+end
+
+---Whether a configuration starts the tabs without Claude's prompt suggestions (`terminal.prompt_suggestions = false`).
+---@param config table|nil
+---@return boolean
+function M.suggestions_off(config)
+  local terminal = type(config) == "table" and config.terminal or nil
+  return type(terminal) == "table" and terminal.prompt_suggestions == false
 end
 
 ---Applies user configuration on top of default settings and validates the result.

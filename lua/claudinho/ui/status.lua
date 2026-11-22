@@ -1,7 +1,7 @@
 ---@brief [[
 --- Text of the status line of the Claude window: model, effort and permission mode of the active tab on the left (each
---- one a click region), the usage limits of the account on the right. Pure: the data, the usage value, the width and the
---- clock come as arguments; only `render` reads the editor.
+--- one a click region), the usage limits of the account on the right. Pure: the data, the usage value, the width and
+--- the clock come as arguments; only `render` reads the editor.
 ---@brief ]]
 ---@module 'claudinho.ui.status'
 local M = {}
@@ -108,10 +108,14 @@ end
 ---Seconds are dropped; the zone is the one of the Neovim process, the names are always English.
 ---@param resets_at number Epoch seconds
 ---@param now number Epoch seconds
----@return string
+---@return string time Empty when a date is out of the range of `os.date`
 function M.format_reset(resets_at, now)
-  local r = os.date("*t", math.floor(resets_at))
-  local n = os.date("*t", math.floor(now))
+  local ok, r, n = pcall(function()
+    return os.date("*t", math.floor(resets_at)), os.date("*t", math.floor(now))
+  end)
+  if not ok or type(r) ~= "table" or type(n) ~= "table" then
+    return ""
+  end
   -- Noon on both dates keeps the day count right across a daylight saving change.
   local r_noon = os.time({ year = r.year, month = r.month, day = r.day, hour = 12 })
   local n_noon = os.time({ year = n.year, month = n.month, day = n.day, hour = 12 })
@@ -138,8 +142,9 @@ local function usage_items(usage, now, with_reset, only_first)
     if type(w) == "table" and type(w.used) == "number" then
       local pct = M.percent(w.used)
       local text = string.format("%s %d%%", USAGE_LABELS[key], pct)
-      if with_reset and w.resets_at then
-        text = string.format("%s (%s)", text, M.format_reset(w.resets_at, now))
+      local reset = with_reset and w.resets_at and M.format_reset(w.resets_at, now) or ""
+      if reset ~= "" then
+        text = string.format("%s (%s)", text, reset)
       end
       items[#items + 1] = { text = text, level = M.level(pct) }
       if only_first then
@@ -183,15 +188,60 @@ local function escape(text)
   return (text:gsub("%%", "%%%%"))
 end
 
----Final statusline text: the left items (one click region each), `%=`, the usage items (colored, no region).
+---@class ClaudinhoStatusBand
+---@field pad integer Columns of the global line before the band (0-based column of its first cell)
+---@field width integer Width of the band, at least 1
+---@field columns integer Width of the global line (`vim.o.columns`)
+
+---Width of the left border of a float: 1 when the border has an 8th (left) item that is not empty, else 0.
+---@param border any `nvim_win_get_config().border`
+---@return integer
+function M.left_border(border)
+  if type(border) ~= "table" or #border ~= 8 then
+    return 0
+  end
+  local item = border[8]
+  if type(item) == "table" then
+    item = item[1]
+  end
+  return (type(item) == "string" and item ~= "") and 1 or 0
+end
+
+---Columns of the global line the window covers: where its content starts and how wide it is. A closed window or any
+---failing call gives the whole line, as before the band existed.
+---@param win integer
+---@return ClaudinhoStatusBand
+function M.band(win)
+  local columns = vim.o.columns
+  local ok, pad, width = pcall(function()
+    local col = vim.api.nvim_win_get_position(win)[2]
+    local cfg = vim.api.nvim_win_get_config(win)
+    if cfg.relative ~= "" then
+      col = col + M.left_border(cfg.border)
+    end
+    return col, vim.api.nvim_win_get_width(win)
+  end)
+  if not ok then
+    return { pad = 0, width = columns, columns = columns }
+  end
+  pad = math.min(math.max(pad, 0), columns - 1)
+  width = math.max(1, math.min(width, columns - pad))
+  return { pad = pad, width = width, columns = columns }
+end
+
+---Final statusline text: the left items (one click region each), the usage items (colored, no region). Without a
+---band, `%=` separates them within `width`. With a band, the text is spaces, `%<`, the left items, spaces, the usage
+---and spaces, so that the content fills only the columns of the band (and `width` is ignored).
 ---@param data { model: string|nil, effort: string|nil, mode: string|nil }|nil
 ---@param usage ClaudinhoUsageValue|nil
 ---@param width integer|nil
 ---@param now number|nil
+---@param band ClaudinhoStatusBand|nil
 ---@return string
-function M.build(data, usage, width, now)
+function M.build(data, usage, width, now, band)
   local left = M.items(data)
-  local right = M.layout(vim.fn.strdisplaywidth(plain(left)), usage, width, now)
+  local left_w = vim.fn.strdisplaywidth(plain(left))
+  local right = M.layout(left_w, usage, band and band.width or width, now)
   local left_parts = {}
   for i, item in ipairs(left) do
     left_parts[i] = string.format("%%%d@v:lua.%s@%s%%X", item.id, M.CLICK_FUNC, escape(item.text))
@@ -204,11 +254,191 @@ function M.build(data, usage, width, now)
   if #left_parts == 0 and #right_parts == 0 then
     return ""
   end
-  local out = table.concat(left_parts, SEPARATOR)
+  local left_text = table.concat(left_parts, SEPARATOR)
+  if band then
+    local right_w = #right > 0 and vim.fn.strdisplaywidth(plain(right)) or 0
+    local fill = math.max(0, band.width - left_w - right_w)
+    local tail = math.max(0, band.columns - band.pad - band.width)
+    return string.rep(" ", band.pad)
+      .. "%<"
+      .. left_text
+      .. string.rep(" ", fill)
+      .. table.concat(right_parts, SEPARATOR)
+      .. string.rep(" ", tail)
+  end
+  local out = left_text
   if #right_parts > 0 then
     out = out .. "%=" .. table.concat(right_parts, SEPARATOR)
   end
   return out
+end
+
+---Mode the Neovim left just before a click, `"t"` or `"i"`: written by the `ModeChanged` autocmd of the window setup
+---and cleared in a `vim.schedule` of that autocmd, so only a click handled in the same input step as the exit sees it.
+---@type string|nil
+M.left_mode = nil
+
+---Whether the current window shows a terminal buffer.
+---@return boolean
+local function in_terminal_window()
+  local ok, buftype = pcall(function()
+    return vim.api.nvim_get_option_value("buftype", { buf = vim.api.nvim_win_get_buf(0) })
+  end)
+  return ok and buftype == "terminal"
+end
+
+---Give the mode back that the click took away: terminal mode in a window that still shows a terminal, insert mode
+---from an editor buffer.
+---@param restore string|nil
+local function restore_mode(restore)
+  if restore == "t" then
+    if in_terminal_window() then
+      vim.cmd.startinsert()
+    end
+  elseif restore == "i" then
+    vim.api.nvim_feedkeys("gi", "n", false)
+  end
+end
+
+---How long a click waits for its `<LeftRelease>` before it acts anyway (a lost release never leaves a click dead).
+M.RELEASE_TIMEOUT_MS = 500
+
+---Test seam: the timer of the release wait.
+---@return uv.uv_timer_t|nil
+function M.new_timer()
+  return (vim.uv or vim.loop).new_timer()
+end
+
+---How long after the timeout the late `<LeftRelease>` of a slow click is still waited for.
+M.LATE_RELEASE_MS = 3000
+
+---Mouse events that arrive while the button is held; they do not end the wait for the release.
+local HELD_KEYS = { ["<LeftDrag>"] = true, ["<MouseMove>"] = true }
+
+---Run `fire` once, on the next tick, after the `<LeftRelease>` of the click arrives or after `RELEASE_TIMEOUT_MS`,
+---whichever comes first. The release takes terminal mode away again when it comes after a restore, so the action and
+---the restore wait for it. When the timeout wins (a button held longer), the one-shot key listener stays until the late
+---release, any other key or `LATE_RELEASE_MS`; the late release runs only `on_late`, never `fire` again. The listener
+---and the timer are gone when `fire` runs, or, after a timeout, when the late wait ends.
+---@param fire fun()
+---@param on_late fun()|nil Runs once on the release that comes after the timeout fired `fire`
+function M.after_release(fire, on_late)
+  local done, closed = false, false
+  local ns, timer
+  local function cleanup()
+    if closed then
+      return
+    end
+    closed = true
+    if ns then
+      pcall(vim.on_key, nil, ns)
+    end
+    if timer then
+      pcall(function()
+        timer:stop()
+        timer:close()
+      end)
+    end
+  end
+  local function finish(timed_out)
+    if done then
+      return
+    end
+    done = true
+    vim.schedule(function()
+      if timed_out and on_late then
+        -- Keep the listener (and rearm the timer as a bound) for the late release.
+        if timer and not closed then
+          pcall(function()
+            timer:stop()
+            timer:start(M.LATE_RELEASE_MS, 0, function()
+              vim.schedule(cleanup)
+            end)
+          end)
+        end
+      else
+        cleanup()
+      end
+      fire()
+    end)
+  end
+  ns = vim.on_key(function(key, typed)
+    local ok, name = pcall(vim.fn.keytrans, typed ~= "" and typed or key)
+    if not ok then
+      return
+    end
+    if name == "<LeftRelease>" then
+      if not done then
+        finish(false)
+      elseif not closed then
+        vim.schedule(function()
+          if closed then
+            return
+          end
+          cleanup()
+          if on_late then
+            on_late()
+          end
+        end)
+      end
+    elseif done and not HELD_KEYS[name] then
+      vim.schedule(cleanup)
+    end
+  end)
+  timer = M.new_timer()
+  if timer then
+    timer:start(M.RELEASE_TIMEOUT_MS, 0, function()
+      finish(true)
+    end)
+  end
+end
+
+---Click handler of the left regions of the status line: the left button only; every call is one action. The mode the
+---click took away is read now; the action and the restore run after the release of the click. `minwid` 1 is the model,
+---2 the effort, 3 the mode.
+---@param minwid integer
+---@param _clicks integer
+---@param button string
+---@param _mods string
+function M.click(minwid, _clicks, button, _mods)
+  if button ~= "l" then
+    return
+  end
+  if minwid ~= 1 and minwid ~= 2 and minwid ~= 3 then
+    return
+  end
+  local restore = M.left_mode
+  -- A late release only gives the mode back; it is armed unless the action took the input over.
+  local late = false
+  M.after_release(function()
+    local acted
+    if minwid == 1 then
+      acted = require("claudinho").open_with_model()
+    elseif minwid == 2 then
+      acted = require("claudinho.tui_keys").select_effort()
+    else
+      require("claudinho.tui_keys").mode_next()
+      acted = false
+    end
+    -- The model choice and the `/effort` window take over the input; anything else gives the mode back.
+    if minwid == 1 and acted ~= false then
+      return
+    end
+    if minwid == 2 and acted then
+      return
+    end
+    late = true
+    restore_mode(restore)
+  end, function()
+    if late and restore and vim.api.nvim_get_mode().mode ~= restore then
+      restore_mode(restore)
+    end
+  end)
+end
+
+---Expose the click handler as the global the status line regions call. Called once by the window code.
+function M.install_click_handler()
+  _G[M.CLICK_FUNC] = M.click
 end
 
 ---Link the usage groups to theme groups. `default` keeps any definition of the user, made before or after.
@@ -225,8 +455,12 @@ function M.render()
   local usage = require("claudinho.usage")
   local s = require("claudinho.sessions").active()
   local now = usage.now()
-  local width = vim.o.laststatus == 3 and vim.o.columns or vim.api.nvim_win_get_width(vim.g.statusline_winid or 0)
-  return M.build(s and s.data or nil, usage.windows(now), width, now)
+  local win = vim.g.statusline_winid or vim.api.nvim_get_current_win()
+  if vim.o.laststatus == 3 then
+    -- The global line shows the local status line of the focused window, the Claude window: draw in its columns.
+    return M.build(s and s.data or nil, usage.windows(now), nil, now, M.band(win))
+  end
+  return M.build(s and s.data or nil, usage.windows(now), vim.api.nvim_win_get_width(win), now)
 end
 
 return M

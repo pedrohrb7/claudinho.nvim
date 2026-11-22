@@ -1,0 +1,36 @@
+
+  ⎿  /plan to preview
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+   Ready to code?
+
+   Here is Claude's plan:
+  ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+   Plano: função soma(a, b) em a.lua
+
+   Contexto
+
+   /tmp/rascunho/a.lua tem hoje uma única linha (x = 1, global). O pedido é adicionar uma função
+   soma(a, b) que retorna a soma dos dois argumentos.
+
+   Mudança
+  
+   Arquivo: /tmp/rascunho/a.lua. Acrescentar depois de x = 1:
+
+
+   function soma(a, b)
+     return a + b
+   end
+
+   - Global, no mesmo estilo de x, para ficar acessível a quem carregar o arquivo com
+     dofile/require.                                                                               ↓
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+   Claude has written up a plan and is ready to execute. Would you like to proceed?
+
+   ❯ 1. Yes, and use auto mode
+     2. Yes, manually approve edits
+     3. Tell Claude what to change
+        shift+tab to approve with this feedback
+
+   ctrl+g to edit in Nvim · ~/.claude/plans/planeje-adicionar-uma-funcao-vast-matsumoto.md

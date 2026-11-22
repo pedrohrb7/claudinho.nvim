@@ -34,6 +34,8 @@ M.SUBCOMMANDS = {
   "diff-deny",
   "close-all-diffs",
   "select-model",
+  "select-effort",
+  "mode-next",
 }
 
 ---The key mapping preset (`keymaps.preset = true`): { lhs, mode, rhs, desc }.
@@ -55,6 +57,8 @@ M.PRESET = {
   { "<leader>a9", "n", "<cmd>Claudinho tab 9<cr>", "Claudinho: Claude tab 9" },
   { "<leader>ax", "n", "<cmd>Claudinho tab-close<cr>", "Claudinho: close the active Claude tab" },
   { "<leader>am", "n", "<cmd>Claudinho select-model<cr>", "Claudinho: select the Claude model" },
+  { "<leader>ae", "n", "<cmd>Claudinho select-effort<cr>", "Claudinho: open the Claude effort selector" },
+  { "<leader>ap", "n", "<cmd>Claudinho mode-next<cr>", "Claudinho: next Claude permission mode" },
   { "<leader>ab", "n", "<cmd>Claudinho add %<cr>", "Claudinho: add the current buffer to Claude" },
   { "<leader>as", "x", ":Claudinho send<cr>", "Claudinho: send the selection to Claude" },
   { "<leader>aa", "n", "<cmd>Claudinho diff-accept<cr>", "Claudinho: accept the diff" },
@@ -709,6 +713,14 @@ handlers["close-all-diffs"] = close_all_diffs
 
 handlers["select-model"] = function()
   require("claudinho").open_with_model()
+end
+
+handlers["select-effort"] = function()
+  require("claudinho.tui_keys").select_effort()
+end
+
+handlers["mode-next"] = function()
+  require("claudinho.tui_keys").mode_next()
 end
 
 ---Run `:Claudinho`. Without a subcommand it is `toggle`.

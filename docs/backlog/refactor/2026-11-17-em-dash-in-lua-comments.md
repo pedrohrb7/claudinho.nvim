@@ -2,8 +2,10 @@
 
 - **Status:** Proposed
 - **Opened:** 2026-11-17
-- **Scope:** `lua/claudinho/tools/open_file.lua:603`, `lua/claudinho/terminal/paste_fix.lua:133`
+- **Scope:** `lua/claudinho/tools/open_file.lua:603`, `lua/claudinho/terminal/paste_fix.lua:133`, `tests/unit/send_complete_event_spec.lua:7`
 - **Source:** agent run: base-ui, task 12, lua agent
+
+- Visto de novo (2026-11-20, feature status-interativo, Task 14, sessão principal): `tests/unit/send_complete_event_spec.lua:7` ("disconnected path — that delivery ...") tem um em dash, vindo do commit ecad272, anterior à feature.
 
 ## Motivation
 
