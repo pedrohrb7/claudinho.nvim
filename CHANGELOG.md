@@ -8,6 +8,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-22
+
 ### Added
 
 - `window.keep_outermost` (default `true`): with `true`, the `right` and `left` layouts keep the Claude window the outermost column when another full-height window opens on its side. With `false` the plugin never moves the window, which suits a layout manager such as edgy.nvim. A value that is not a boolean gives `[Claudinho] window.keep_outermost = <v> is not valid; using true.`. A new `setup()` applies from the next new window, without restarting the tab.
@@ -104,6 +106,7 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 - `diff_opts.auto_close_on_accept` and `diff_opts.show_diff_stats`: they had no effect.
 - `queue_timeout`: it had no effect.
 
-[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.2.0
 [0.1.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.1.0
