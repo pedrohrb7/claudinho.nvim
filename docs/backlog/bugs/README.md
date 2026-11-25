@@ -26,3 +26,4 @@ Confirmed bugs that need fixing, one file per bug.
 | [Janela do Claude deixa de ser a mais externa quando uma sidebar abre do mesmo lado](2026-11-21-claude-window-not-outermost-with-sidebar.md) | medium   | Fixed  |
 | [A `statusLine` do usuário nunca roda nas abas do plugin](2026-11-21-user-statusline-never-runs.md)                                          | medium   | Fixed  |
 | [Statusline mostra o modo `manual` ao iniciar enquanto a TUI está em `auto`](2026-11-22-statusline-mode-manual-at-start.md)                  | medium   | Open   |
+| [Teste session_exit_key_spec intermitente: `mode_at_exit` é `t` em vez de `nt`](2026-11-24-session-exit-key-mode-at-exit-flaky.md)           | medium   | Open   |
