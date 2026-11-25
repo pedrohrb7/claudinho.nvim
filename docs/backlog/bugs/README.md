@@ -25,3 +25,4 @@ Confirmed bugs that need fixing, one file per bug.
 | [QuitPre fecha a janela do Claude antes da checagem de alterações (E37)](2026-11-18-quitpre-closes-claude-window-before-e37.md)              | low      | Open   |
 | [Janela do Claude deixa de ser a mais externa quando uma sidebar abre do mesmo lado](2026-11-21-claude-window-not-outermost-with-sidebar.md) | medium   | Fixed  |
 | [A `statusLine` do usuário nunca roda nas abas do plugin](2026-11-21-user-statusline-never-runs.md)                                          | medium   | Fixed  |
+| [Statusline mostra o modo `manual` ao iniciar enquanto a TUI está em `auto`](2026-11-22-statusline-mode-manual-at-start.md)                  | medium   | Open   |
