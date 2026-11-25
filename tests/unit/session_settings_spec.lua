@@ -97,6 +97,13 @@ describe("session_settings", function()
       end
     end)
 
+    it("copies refresh_interval into statusLine.refreshInterval, and adds nothing without it", function()
+      local with = session_settings.build("/bin/nvim", "/plug/relay.lua", { refresh_interval = 7 })
+      assert.equals(7, with.statusLine.refreshInterval)
+      assert.is_nil(session_settings.build("/bin/nvim", "/plug/relay.lua", {}).statusLine.refreshInterval)
+      assert.is_nil(session_settings.build("/bin/nvim", "/plug/relay.lua").statusLine.refreshInterval)
+    end)
+
     it("adds promptSuggestionEnabled = false, and only that, with prompt_suggestions = false", function()
       local settings = session_settings.build("/bin/nvim", "/plug/relay.lua", { prompt_suggestions = false })
 

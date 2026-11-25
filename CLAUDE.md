@@ -33,6 +33,7 @@ The toolchain comes from [mise](https://mise.jdx.dev) (`mise.toml`). `mise run <
   - `sessions.lua` - registry of the per-tab sessions, active tab, routing, autocmds (`ExitPre`, then `VimLeavePre`)
   - `session.lua` - one session: server, lock file, settings and `claude` process (all-or-nothing start, restart, close order); the job gets its env vars only in its env and starts from argv, not a shell
   - `session_settings.lua`, `sources/relay.lua`, `sources/session_data.lua` - the per-session settings file, the relay script (always exits 0) and the parsing of the status line and hook JSON
+  - `user_statusline.lua` - resolution of the user's own `statusLine` (the relay chains it)
   - `sources/tui_screen.lua` - reads the tail of a tab's terminal buffer: prompt state (empty, text, none) and mode line
   - `tui_keys.lua` - keys sent to the Claude TUI (Shift+Tab, `/effort`, `/model`) behind the screen guard; its replies in `REPLIES`
   - `usage.lua` - the single usage value of the account (`rate_limits`), in memory only, and the reset clock

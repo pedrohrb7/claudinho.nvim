@@ -92,6 +92,10 @@
 ---@field window ClaudinhoWindowConfig
 ---@field keymaps ClaudinhoKeymapsConfig
 ---@field notify boolean Informative notifications (errors and replies always show)
+---@field statusline ClaudinhoStatuslineConfig?
+
+---@class ClaudinhoStatuslineConfig
+---@field chain_user boolean? -- true (default) runs the user's own statusLine from the relay of each tab; false leaves it unrun
 
 ---@class ClaudinhoWindowConfig
 ---@field layout "right"|"left"|"bottom"|"float"|"tab"

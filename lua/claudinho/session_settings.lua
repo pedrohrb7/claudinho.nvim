@@ -25,7 +25,8 @@ end
 ---Build the settings table.
 ---@param progpath string The Neovim binary
 ---@param relay string The relay script
----@param opts { prompt_suggestions: boolean|nil }|nil `prompt_suggestions = false` adds `promptSuggestionEnabled`
+---@param opts { prompt_suggestions: boolean|nil, refresh_interval: integer|nil }|nil `prompt_suggestions = false` adds
+--- `promptSuggestionEnabled`; `refresh_interval` becomes `statusLine.refreshInterval` (the user's, when chained)
 ---@return table settings Exactly `statusLine` and `hooks`, plus `promptSuggestionEnabled` when the suggestions are off
 function M.build(progpath, relay, opts)
   local base = vim.fn.shellescape(progpath) .. " --clean -l " .. vim.fn.shellescape(relay)
@@ -37,6 +38,9 @@ function M.build(progpath, relay, opts)
     statusLine = { type = "command", command = base .. " statusline" },
     hooks = hooks,
   }
+  if opts and opts.refresh_interval then
+    settings.statusLine.refreshInterval = opts.refresh_interval
+  end
   if opts and opts.prompt_suggestions == false then
     settings.promptSuggestionEnabled = false
   end
@@ -45,7 +49,7 @@ end
 
 ---Write the settings file of a session and record its path in `session.settings_path`.
 ---@param session { number: integer, settings_path: string|nil }
----@param opts { prompt_suggestions: boolean|nil }|nil See `build`
+---@param opts { prompt_suggestions: boolean|nil, refresh_interval: integer|nil }|nil See `build`
 ---@return string|nil path
 ---@return string|nil error
 function M.write(session, opts)

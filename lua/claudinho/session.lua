@@ -82,8 +82,9 @@ end
 ---@param port integer
 ---@param token string
 ---@param config table
+---@param chain_cmd string|nil The user's statusLine command, for the relay to chain
 ---@return table<string, string>
-local function build_env(port, token, config)
+local function build_env(port, token, config, chain_cmd)
   local env = {
     CLAUDE_CODE_SSE_PORT = tostring(port),
     ENABLE_IDE_INTEGRATION = "true",
@@ -95,6 +96,10 @@ local function build_env(port, token, config)
   if require("claudinho.config").suggestions_off(config) then
     env.CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION = "false"
   end
+  env.CLAUDINHO_CHAIN_CMD = chain_cmd or ""
+  -- Both always set, so a value inherited from the shell never survives (an empty CHAIN_CMD chains nothing, and an
+  -- inherited CHAINED=1 would stop the chain of the whole tab).
+  env.CLAUDINHO_CHAINED = ""
   for key, value in pairs(config.env or {}) do
     env[key] = value
   end
@@ -148,6 +153,10 @@ local function release(session)
     if not removed then
       logger.debug("session", "Lock file of " .. label(session) .. " not removed:", tostring(err))
     end
+  end
+
+  if port then
+    pcall(require("claudinho.sources.relay").remove_lock, port)
   end
 
   require("claudinho.session_settings").remove(session)
@@ -384,8 +393,17 @@ function M.start(session, extra_args)
   end
   made.lock_port = port
 
+  -- The user's statusLine, resolved once per start (a restart resolves again); the relay runs it after posting.
+  local chained
+  local statusline_config = config.statusline
+  if type(statusline_config) ~= "table" or statusline_config.chain_user ~= false then
+    local resolved_ok, resolved = pcall(require("claudinho.user_statusline").resolve, session.cwd)
+    chained = resolved_ok and type(resolved) == "table" and resolved or nil
+  end
+
   local settings_path, settings_err = require("claudinho.session_settings").write(session, {
     prompt_suggestions = not require("claudinho.config").suggestions_off(config),
+    refresh_interval = chained and chained.refresh_interval or nil,
   })
   if not settings_path then
     return undo(start_error(session, tostring(settings_err)))
@@ -418,7 +436,7 @@ function M.start(session, extra_args)
   local job_opts = {
     term = true,
     cwd = session.cwd,
-    env = build_env(port, token, config),
+    env = build_env(port, token, config, chained and chained.command or nil),
     on_exit = function(job_id, code)
       vim.schedule(function()
         handle_exit(session, job_id, code)

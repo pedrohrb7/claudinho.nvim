@@ -8,6 +8,14 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+### Added
+
+- `statusline.chain_user` (default `true`): runs the `statusLine` of your own Claude settings from the relay of each tab. With `false` it is not run. A value that is not a boolean gives an error message and uses `true`. It applies to new tabs and to `tab-restart`.
+
+### Fixed
+
+- The user's own `statusLine` runs again in the plugin tabs: the plugin's `--settings` overrides it, so the relay now runs it after posting to the tab. It is resolved at each tab start from `<cwd>/.claude/settings.local.json`, `<cwd>/.claude/settings.json`, then `$CLAUDE_CONFIG_DIR/settings.json` or `~/.claude/settings.json` (the first file with a `statusLine` wins; managed settings are not read), only for `type: "command"`, and its `refreshInterval` is copied into the tab's `statusLine`. It runs detached through `/bin/sh -c` with the same JSON on stdin and its output discarded, one run at a time per tab. A change in your settings needs `:Claudinho tab-restart`.
+
 ## [0.3.0] - 2026-11-22
 
 ### Added

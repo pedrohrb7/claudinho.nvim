@@ -56,6 +56,7 @@ describe("provenance lines", function()
     "sources/tui_screen.lua",
     "tui_keys.lua",
     "usage.lua",
+    "user_statusline.lua",
     "ui/tabbar.lua",
     "ui/status.lua",
     "server/http.lua",

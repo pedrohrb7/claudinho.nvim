@@ -131,7 +131,17 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 
 - **Janela estreita.** Se o status e o uso não cabem juntos, o uso perde as horas primeiro, depois o `7d`, depois o `5h`. O lado esquerdo nunca é cortado por causa do uso. A conta usa a largura da janela do Claude, também com `laststatus=3`; com o padrão de 0.40, o status inteiro cabe a partir de cerca de 155 colunas de tela.
 - **Um valor para todas as abas.** O uso é da conta, não da aba: vale o dado mais recente, de qualquer aba, e ele fica só em memória. Valores fora do intervalo (porcentagem acima de 1000, hora de reset fora de uma faixa plausível) são ignorados; `spend_limit` não aparece.
-- **Quem recebe.** O Claude só informa os limites a assinantes do claude.ai (Pro, Max e Ultra), e só depois do primeiro dado da conta na sessão. Sem isso, a ponta direita fica vazia. O `statusLine` do seu `~/.claude/settings.json` não roda nas abas do plugin (a do plugin o sobrepõe); o uso de 5 horas e semanal vem do plugin.
+- **Quem recebe.** O Claude só informa os limites a assinantes do claude.ai (Pro, Max e Ultra), e só depois do primeiro dado da conta na sessão. Sem isso, a ponta direita fica vazia. O `statusLine` dos seus settings continua rodando nas abas do plugin (veja [O `statusLine` do usuário](#o-statusline-do-usuário)); o uso de 5 horas e semanal vem do plugin.
+
+### O `statusLine` do usuário
+
+O `--settings` do plugin sobrepõe o `statusLine` dos seus settings, que então nunca rodaria nas abas. Por isso o relay de cada aba o executa depois de enviar os dados ao Neovim (com `statusline.chain_user = true`, o padrão):
+
+- **De onde vem.** Resolvido uma vez a cada início de aba (e a cada `tab-restart`), a partir do primeiro destes arquivos que tiver a chave `statusLine`: `<pasta da aba>/.claude/settings.local.json`, `<pasta da aba>/.claude/settings.json`, depois `$CLAUDE_CONFIG_DIR/settings.json` (ou `~/.claude/settings.json`). Os settings gerenciados não são lidos: um `statusLine` gerenciado vence o do plugin e roda como sempre, sem o relay. Só vale `type: "command"`; outro tipo, ou um comando que já seja o do relay do plugin, não é encadeado.
+- **Como roda.** Com `/bin/sh -c`, em segundo plano, com o mesmo JSON do Claude na entrada padrão e a saída descartada: a TUI do Claude continua mostrando a linha vazia do plugin, então o que o seu comando imprime não aparece nas abas. Roda uma vez por vez em cada aba: se a execução anterior ainda não terminou, a nova é pulada.
+- **`refreshInterval`.** O `refreshInterval` do seu `statusLine` é copiado para o `statusLine` da aba, para o seu comando rodar no mesmo ritmo.
+- **Mudou os settings?** Rode `:Claudinho tab-restart`; o `statusLine` não é relido com a aba em execução.
+- **Desligar.** `statusline.chain_user = false` (veja a [configuração](#configuração)).
 
 ### A guarda das teclas
 
@@ -155,7 +165,7 @@ Uma linha longa que quebra na tela conta como duas linhas e é recusada. O `term
 
 A checagem e o envio acontecem no mesmo passo, sem nada entre eles, mas a TUI pode abrir um diálogo entre o último desenho dela e a chegada das teclas: essa janela de um redraw é um risco residual (veja [Limitações](#limitações)).
 
-Para obter isso, cada aba inicia com `claude --settings <arquivo>`, um arquivo temporário gerado só para ela, com a statusline e três hooks (`SessionStart`, `UserPromptSubmit` e `Stop`) que repassam os dados ao Neovim. Os hooks só observam: nunca bloqueiam nada. Seus settings de usuário e de projeto continuam valendo, e os hooks do plugin se somam aos seus; só a `statusLine` é sobreposta. O plugin nunca escreve em `~/.claude/settings.json`, em `~/.claude.json` nem em `.claude/` do projeto, e apaga o arquivo da aba quando ela fecha.
+Para obter isso, cada aba inicia com `claude --settings <arquivo>`, um arquivo temporário gerado só para ela, com a statusline e três hooks (`SessionStart`, `UserPromptSubmit` e `Stop`) que repassam os dados ao Neovim. Os hooks só observam: nunca bloqueiam nada. Seus settings de usuário e de projeto continuam valendo, e os hooks do plugin se somam aos seus; só a `statusLine` é sobreposta (a sua continua rodando, veja [O `statusLine` do usuário](#o-statusline-do-usuário)). O plugin nunca escreve em `~/.claude/settings.json`, em `~/.claude.json` nem em `.claude/` do projeto, e apaga o arquivo da aba quando ela fecha.
 
 Sair do Neovim equivale a `kill-all`, sem perguntas: os diffs pendentes são rejeitados, as abas encerram e os lock files saem.
 
@@ -236,6 +246,10 @@ require("claudinho").setup({
     fix_streamed_paste = "auto", -- true | false | "auto"
     prompt_suggestions = true,   -- false inicia as abas sem as sugestões de prompt do Claude
   },
+
+  statusline = {
+    chain_user = true,           -- false não roda o statusLine dos seus settings nas abas
+  },
 })
 ```
 
@@ -247,6 +261,7 @@ Notas:
 - `terminal_cmd` pode ter argumentos (`"claude --verbose"`); o primeiro termo precisa ser um executável, senão a aba não é criada e sai um erro.
 - `terminal.auto_insert` e `terminal.fix_streamed_paste` são lidas como vierem, sem entrar nos defaults; `terminal.prompt_suggestions` é a única de `terminal` com padrão (`true`).
 - `terminal.prompt_suggestions`: com `true`, o plugin não mexe nas sugestões de prompt do Claude (o exemplo cinza do início e as sugestões depois das respostas, como sempre; valem seus settings, o `/config` e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION`). Com `false`, as abas do plugin iniciam sem sugestões: o plugin põe `promptSuggestionEnabled = false` no arquivo de settings da aba e `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` no ambiente dela, isso só tira o texto cinza do prompt; os cliques no esforço e no modelo não dependem dele (a [guarda](#a-guarda-das-teclas) apaga uma linha). Uma entrada de `config.env` com essa variável vence a opção, e um settings gerenciado que liga as sugestões vence o arquivo. Vale para abas novas e para `tab-restart`. Um valor que não é booleano volta a `true`, com uma mensagem de erro.
+- `statusline.chain_user`: com `true`, o relay de cada aba roda o `statusLine` dos seus settings (veja [O `statusLine` do usuário](#o-statusline-do-usuário)); com `false`, ele não roda nas abas. Vale para abas novas e para `tab-restart`. Um valor que não é booleano volta a `true`, com uma mensagem de erro.
 - `diff_opts.auto_resize_terminal` vale para os layouts `right` e `left`: o plugin redimensiona a janela do Claude durante o diff (usando `diff_width`, ou a largura normal) e a devolve ao fechar.
 - Com `vim.g.claudinho_auto_setup = { ... }` definido antes dos arquivos `plugin/`, o Claudinho roda o `setup()` sozinho com essa tabela.
 
@@ -289,6 +304,7 @@ Os textos saem em inglês, como mensagens do plugin.
 - O uso só muda quando uma aba do plugin recebe dados da conta, então o gasto feito fora do Claudinho aparece atrasado. Com contas diferentes em abas diferentes (`/login` numa delas), vale a última que chegou e os números alternam. O `spend_limit` de um gateway não aparece.
 - O `select-model` depende de o seletor do `vim.ui.select` chamar `on_choice(nil)` ao cancelar (o padrão, telescope, fzf-lua, snacks, mini.pick e dressing chamam). Um seletor que não chame deixa a escolha de modelo travada até reiniciar o Neovim.
 - Com a statusline do plugin, a TUI do Claude esconde dicas do rodapé, como `esc to interrupt`.
+- O `statusLine` do usuário roda por trás: a saída dele é descartada, nada dele aparece na TUI, e só `type: "command"` é encadeado. Ele precisa de `/bin/sh`.
 - O status fica vazio enquanto a pasta não tem a confiança aceita no Claude, e também com `disableAllHooks` ou `allowManagedHooksOnly` nos settings. As abas funcionam do mesmo jeito, só sem o status.
 - Com `laststatus=3`, a statusline da janela do Claude só aparece quando ela está em foco, e ocupa só as colunas dela; com `laststatus=0`, nunca.
 - Recarregar os módulos do plugin com abas abertas não é suportado: o estado em memória se perde e as abas antigas só fecham com o Neovim.

@@ -1,6 +1,6 @@
 # A `statusLine` do usuário nunca roda nas abas do plugin
 
-- **Status:** Won't fix
+- **Status:** Fixed (2026-11-22)
 - **Reported:** 2026-11-21
 - **Severity:** medium
 - **Environment:** local
@@ -42,21 +42,22 @@ Cada aba inicia `claude --settings <arquivo temporário>` (`lua/claudinho/sessio
 
 ## Fix
 
-Não será corrigido (decisão de 2026-11-21, veja "Decisão").
+Corrigido em 2026-11-22. O relay de statusline agora encadeia a `statusLine` original do usuário.
 
-Correção que havia sido proposta (aceita pelo usuário antes da decisão, registrada como referência): o relay de statusline também encadeia a `statusLine` original do usuário.
-
-1. Resolver o comando original no Neovim, na abertura da aba (não a cada chamada do relay), com a mesma precedência que o Claude usa sem `--settings`: managed settings, `.claude/settings.local.json`, `.claude/settings.json` no cwd da aba, e `~/.claude/settings.json` (ou `$CLAUDE_CONFIG_DIR/settings.json`). Passar o comando ao relay numa variável de ambiente por aba, como a porta e o token. Uma mudança no meio da sessão exige `tab-restart`.
-2. O relay posta primeiro e depois inicia o comando do usuário destacado (`detached = true`), com o mesmo JSON no stdin e stdout/stderr descartados. Sai sem esperar. O filho destacado também sobrevive ao Claude cancelando o script em execução quando chega um novo POST. Um arquivo de lock por aba impede um segundo spawn enquanto o anterior roda, para que um comando travado não acumule processos.
-3. Recursão: nunca encadear um comando que contenha `claudinho/sources/relay.lua`. Definir também `CLAUDINHO_CHAINED=1` para o filho, e o relay sai de imediato ao vê-lo.
-4. O filho não herda `CLAUDINHO_PORT` nem `CLAUDINHO_TOKEN`.
-5. Nova opção `statusline.chain_user`, padrão true, para desligar o encadeamento.
-6. A saída continua descartada: a TUI do Claude não repete o status, como o README promete.
-7. Sem `statusLine` do usuário, nada muda.
-8. Docs: README pt/en (linhas 134 e 158), CHANGELOG e a descrição do relay em ARCHITECTURE e PROTOCOL.
+- **Resolução:** novo `lua/claudinho/user_statusline.lua`, chamado na abertura da aba e no `tab-restart`. Procura em `<cwd>/.claude/settings.local.json`, `<cwd>/.claude/settings.json`, `$CLAUDE_CONFIG_DIR/settings.json` ou `~/.claude/settings.json`; o primeiro arquivo com `statusLine` vale. Só `type: "command"`. Managed settings não são lidos (um `statusLine` gerenciado tem precedência sobre o `--settings` e roda sozinho). O `refreshInterval` do usuário é copiado para a `statusLine` do relay (decisão do usuário, 2026-11-22).
+- **`session.lua`:** `CLAUDINHO_CHAIN_CMD` no env da aba (vazio quando não há comando ou com `statusline.chain_user = false`) e `CLAUDINHO_CHAINED` limpo; fechar a aba remove o lock dela.
+- **`sources/relay.lua`:** depois do POST, roda o comando com `/bin/sh -c`, destacado, com o mesmo JSON no stdin por um arquivo 0600, saída descartada, filho sem `CLAUDINHO_PORT`/`CLAUDINHO_TOKEN` e com `CLAUDINHO_CHAINED=1` (que só pula o encadeamento). Lock por aba com pid, criado de forma atômica, em `$XDG_RUNTIME_DIR` ou `<tmpdir>/claudinho-<uid>` (0700, conferido com lstat); o filho remove o próprio lock ao sair; uma execução que encontra a anterior ainda rodando é pulada.
+- **`config.lua`:** opção `statusline.chain_user` (padrão `true`).
+- **Arquivos:** `lua/claudinho/{user_statusline,sources/relay,session,session_settings,config,types}.lua`; docs README.md, README.en.md, CHANGELOG.md, ARCHITECTURE.md, PROTOCOL.md, CLAUDE.md.
+- **Teste de regressão:** `tests/unit/sources/relay_spec.lua` (describe "chaining the user statusLine") e `tests/unit/session_spec.lua` (describe "the user statusLine chain"); mais `tests/unit/user_statusline_spec.lua` e casos de integração em `tests/integration/relay_spec.lua` (JSON exato no stdin, corpo de 300 KB, lock, aspas e `$`).
+- **Revisão:** code-reviewer (ship); 6 achados minor corrigidos na mesma rodada (corrida do lock, vida do lock, pasta por usuário, CHAINED, CHAIN_CMD herdado, stdin truncado).
+- **Reprodução antes:** numa aba do claudinho (Claude Code 2.1.330), 30 s de leitura de /proc: o relay de statusline rodou 5 vezes e o `statusline.sh` do usuário 0.
+- **Verificação depois:** pendente do usuário, com a versão do repo carregada.
 
 ## Decisão
 
 - **2026-11-21 - Won't fix.** O usuário decidiu não corrigir.
 - Motivo: o único consumidor dos efeitos colaterais da `statusLine` do usuário era a integração com o conky dele, que está sendo removida. O plugin não precisa da `statusLine` do usuário para funcionar, e o README.md já documenta que o plugin sobrepõe a `statusLine` nas abas do plugin.
 - Reabertura: a entrada pode ser reaberta se surgir uma necessidade do plugin que dependa de a `statusLine` do usuário rodar. A correção proposta acima serve de ponto de partida.
+- **2026-11-22 - Reaberta.** O usuário decidiu reabrir e corrigir, com a correção proposta em `## Fix` (relay encadeia a `statusLine` original), depois do release 0.3.0. Correção pelo fluxo fix-bug.
+- **2026-11-22 - Corrigida.** A correção entrou em 2026-11-22; veja `## Fix`.

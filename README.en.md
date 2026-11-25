@@ -131,7 +131,17 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 
 - **Narrow window.** When the status and the usage do not fit together, the usage drops the times first, then `7d`, then `5h`. The left side is never cut because of the usage. The count uses the width of the Claude window, also with `laststatus=3`; at the 0.40 default, the full status fits from about 155 screen columns.
 - **One value for all tabs.** Usage belongs to the account, not to the tab: the most recent data, from any tab, wins, and it stays in memory only. Out-of-range values (a percentage above 1000, a reset time outside a plausible range) are ignored; `spend_limit` is not shown.
-- **Who gets it.** Claude reports the limits only to claude.ai subscribers (Pro, Max and Ultra), and only after the first account data of the session. Without it, the right end stays empty. The `statusLine` of your `~/.claude/settings.json` does not run in the plugin's tabs (the plugin's own overrides it); the 5 hour and weekly usage comes from the plugin.
+- **Who gets it.** Claude reports the limits only to claude.ai subscribers (Pro, Max and Ultra), and only after the first account data of the session. Without it, the right end stays empty. The `statusLine` of your settings keeps running in the plugin's tabs (see [Your own `statusLine`](#your-own-statusline)); the 5 hour and weekly usage comes from the plugin.
+
+### Your own `statusLine`
+
+The plugin's `--settings` overrides the `statusLine` of your settings, which would then never run in the tabs. So the relay of each tab runs it after posting the data to Neovim (with `statusline.chain_user = true`, the default):
+
+- **Where it comes from.** Resolved once at each tab start (and at each `tab-restart`), from the first of these files that has a `statusLine` key: `<tab folder>/.claude/settings.local.json`, `<tab folder>/.claude/settings.json`, then `$CLAUDE_CONFIG_DIR/settings.json` (or `~/.claude/settings.json`). Managed settings are not read: a managed `statusLine` outranks the plugin's and runs as usual, without the relay. Only `type: "command"` counts; another type, or a command that is already the plugin's relay, is not chained.
+- **How it runs.** Through `/bin/sh -c`, detached, with the same JSON from Claude on stdin and its output discarded: Claude's TUI still shows the plugin's empty line, so what your command prints does not appear in the tabs. One run at a time per tab: if the previous run is still going, the new one is skipped.
+- **`refreshInterval`.** The `refreshInterval` of your `statusLine` is copied into the tab's `statusLine`, so your command runs at the same pace.
+- **Changed your settings?** Run `:Claudinho tab-restart`; the `statusLine` is not read again while the tab runs.
+- **Turning it off.** `statusline.chain_user = false` (see the [configuration](#configuration)).
 
 ### The key guard
 
@@ -155,7 +165,7 @@ A long line that wraps on the screen counts as two rows and is refused. `termina
 
 The check and the send happen in the same step, with nothing in between, but the TUI may open a dialog between its last draw and the arrival of the keys: that one-redraw window is a residual risk (see [Limitations](#limitations)).
 
-To get this, each tab starts with `claude --settings <file>`, a temporary file generated for it alone, with the statusline and three hooks (`SessionStart`, `UserPromptSubmit` and `Stop`) that pass the data on to Neovim. The hooks only observe: they never block anything. Your user and project settings still apply, and the plugin hooks add to yours; only `statusLine` is overridden. The plugin never writes to `~/.claude/settings.json`, to `~/.claude.json` or to the project's `.claude/`, and it deletes the tab's file when the tab closes.
+To get this, each tab starts with `claude --settings <file>`, a temporary file generated for it alone, with the statusline and three hooks (`SessionStart`, `UserPromptSubmit` and `Stop`) that pass the data on to Neovim. The hooks only observe: they never block anything. Your user and project settings still apply, and the plugin hooks add to yours; only `statusLine` is overridden (yours keeps running, see [Your own `statusLine`](#your-own-statusline)). The plugin never writes to `~/.claude/settings.json`, to `~/.claude.json` or to the project's `.claude/`, and it deletes the tab's file when the tab closes.
 
 Leaving Neovim is the same as `kill-all`, with no questions: pending diffs are rejected, tabs end and lock files go away.
 
@@ -236,6 +246,10 @@ require("claudinho").setup({
     fix_streamed_paste = "auto", -- true | false | "auto"
     prompt_suggestions = true,   -- false starts the tabs without Claude's prompt suggestions
   },
+
+  statusline = {
+    chain_user = true,           -- false does not run the statusLine of your settings in the tabs
+  },
 })
 ```
 
@@ -247,6 +261,7 @@ Notes:
 - `terminal_cmd` may have arguments (`"claude --verbose"`); its first word must be an executable, otherwise the tab is not created and an error shows.
 - `terminal.auto_insert` and `terminal.fix_streamed_paste` are read as they come, without going into the defaults; `terminal.prompt_suggestions` is the only `terminal` key with a default (`true`).
 - `terminal.prompt_suggestions`: with `true`, the plugin leaves Claude's prompt suggestions alone (the gray example at the start and the suggestions after answers, as always; your settings, `/config` and `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION` apply). With `false`, the plugin's tabs start without suggestions: the plugin sets `promptSuggestionEnabled = false` in the tab's settings file and `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false` in its environment, this only removes the gray text from the prompt; the effort and model clicks do not depend on it (the [guard](#the-key-guard) clears one row). A `config.env` entry with that variable beats the option, and a managed settings file that turns suggestions on beats the file. It applies to new tabs and to `tab-restart`. A value that is not a boolean goes back to `true`, with an error message.
+- `statusline.chain_user`: with `true`, the relay of each tab runs the `statusLine` of your settings (see [Your own `statusLine`](#your-own-statusline)); with `false`, it does not run in the tabs. It applies to new tabs and to `tab-restart`. A value that is not a boolean goes back to `true`, with an error message.
 - `diff_opts.auto_resize_terminal` applies to the `right` and `left` layouts: the plugin resizes the Claude window during the diff (using `diff_width`, or the normal width) and restores it on close.
 - With `vim.g.claudinho_auto_setup = { ... }` set before the `plugin/` files run, Claudinho runs `setup()` by itself with that table.
 
@@ -289,6 +304,7 @@ The texts are in English, as plugin messages.
 - Usage changes only when a plugin tab receives account data, so usage spent outside Claudinho shows late. With different accounts in different tabs (`/login` in one), the last one to arrive wins and the numbers alternate. A gateway's `spend_limit` is not shown.
 - `select-model` relies on the `vim.ui.select` picker calling `on_choice(nil)` on cancel (the default, telescope, fzf-lua, snacks, mini.pick and dressing do). A picker that does not leaves the model choice locked until Neovim restarts.
 - With the plugin statusline, the Claude TUI hides footer hints such as `esc to interrupt`.
+- Your own `statusLine` runs behind the scenes: its output is discarded, nothing of it shows in the TUI, and only `type: "command"` is chained. It needs `/bin/sh`.
 - The status stays empty while the folder has no accepted trust in Claude, and also with `disableAllHooks` or `allowManagedHooksOnly` in the settings. Tabs work the same, only without the status.
 - With `laststatus=3`, the statusline of the Claude window only shows while it is focused, and only in the columns of that window; with `laststatus=0`, never.
 - Reloading the plugin modules with open tabs is not supported: the in-memory state is lost and the old tabs only close with Neovim.

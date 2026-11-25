@@ -327,6 +327,21 @@ describe("Configuration", function()
       end)
     end
 
+    it("has statusline.chain_user = true by default", function()
+      expect(config.defaults.statusline.chain_user).to_be_true()
+      expect(config.apply({}).statusline.chain_user).to_be_true()
+      expect(config.apply({ statusline = { chain_user = false } }).statusline.chain_user).to_be_false()
+      expect(#notes).to_be(0)
+    end)
+
+    it("falls back to true on an invalid statusline.chain_user, with the exact error", function()
+      local c = config.apply({ statusline = { chain_user = "no" } })
+      expect(#notes).to_be(1)
+      expect(notes[1].msg).to_be('[Claudinho] statusline.chain_user = "no" is not valid; using true.')
+      expect(notes[1].level).to_be(vim.log.levels.ERROR)
+      expect(c.statusline.chain_user).to_be_true()
+    end)
+
     it("adds no new error for a terminal that is not a table", function()
       local ok, err = pcall(config.apply, { terminal = "x" })
       expect(ok).to_be_false()

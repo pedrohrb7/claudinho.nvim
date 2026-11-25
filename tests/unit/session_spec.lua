@@ -18,6 +18,8 @@ describe("session", function()
     "claudinho.diff",
     "claudinho.usage",
     "claudinho.sources.tui_screen",
+    "claudinho.user_statusline",
+    "claudinho.sources.relay",
   }
   local saved_loaded, restore_list
   local log, state, config, sessions_calls, server_opts
@@ -56,6 +58,7 @@ describe("session", function()
       next_buf = 10,
       valid_bufs = {},
       jobstart_calls = {},
+      chain_locks_removed = {},
       deleted_bufs = {},
       windows = {},
       autocmds = {},
@@ -131,6 +134,11 @@ describe("session", function()
         table.insert(log, "lock.remove")
         state.lock_removed = port
         return true
+      end,
+    }
+    package.loaded["claudinho.sources.relay"] = {
+      remove_lock = function(port)
+        table.insert(state.chain_locks_removed, port)
       end,
     }
     package.loaded["claudinho.session_settings"] = {
@@ -462,6 +470,47 @@ describe("session", function()
         session_module.start(session_module.new(2, { env = {} }))
         assert.is_false(seen[1].prompt_suggestions)
         assert.is_true(seen[2].prompt_suggestions)
+      end)
+
+      describe("the user statusLine chain", function()
+        local resolved_cwds
+
+        local function stub_resolve(result)
+          resolved_cwds = {}
+          package.loaded["claudinho.user_statusline"] = {
+            resolve = function(cwd)
+              table.insert(resolved_cwds, cwd)
+              return result
+            end,
+          }
+        end
+
+        it("gives the job CLAUDINHO_CHAIN_CMD with the resolved command", function()
+          stub_resolve({ command = 'sh "$HOME/dotfiles/.claude/statusline.sh"', refresh_interval = 5 })
+          session_module.start(session_module.new(1, { env = {} }))
+          assert.equals(
+            'sh "$HOME/dotfiles/.claude/statusline.sh"',
+            state.jobstart_calls[1].opts.env.CLAUDINHO_CHAIN_CMD
+          )
+        end)
+
+        it("sets CLAUDINHO_CHAIN_CMD to an empty string when no user statusLine resolves", function()
+          stub_resolve(nil)
+          session_module.start(session_module.new(1, { env = {} }))
+          assert.equals("", state.jobstart_calls[1].opts.env.CLAUDINHO_CHAIN_CMD)
+        end)
+
+        it("sets CLAUDINHO_CHAIN_CMD to an empty string with statusline.chain_user = false", function()
+          stub_resolve({ command = "echo hi" })
+          session_module.start(session_module.new(1, { env = {}, statusline = { chain_user = false } }))
+          assert.equals("", state.jobstart_calls[1].opts.env.CLAUDINHO_CHAIN_CMD)
+        end)
+
+        it("lets config.env override CLAUDINHO_CHAIN_CMD", function()
+          stub_resolve({ command = "echo hi" })
+          session_module.start(session_module.new(1, { env = { CLAUDINHO_CHAIN_CMD = "mine" } }))
+          assert.equals("mine", state.jobstart_calls[1].opts.env.CLAUDINHO_CHAIN_CMD)
+        end)
       end)
 
       it("keeps the loopback hosts out of every proxy", function()
@@ -941,6 +990,12 @@ describe("session", function()
       assert.equals(buf, session.buf)
       assert.is_true(vim.api.nvim_buf_is_valid(buf))
       assert.same({}, state.deleted_bufs)
+    end)
+
+    it("removes the chain lock of the tab, by its port, when the session is released", function()
+      state.jobstart_calls[1].opts.on_exit(77, 0)
+
+      assert.same({ 41234 }, state.chain_locks_removed)
     end)
 
     it("clears the queue, drops the waiting diffs and releases the server and the files", function()

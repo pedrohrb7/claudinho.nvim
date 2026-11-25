@@ -62,6 +62,9 @@ M.defaults = {
   -- `prompt_suggestions`: false starts the tabs without Claude's prompt suggestions; true leaves them as Claude has
   -- them.
   terminal = { prompt_suggestions = true },
+  -- `chain_user`: true runs the statusLine of the user's own Claude settings from the relay of each tab (the plugin's
+  -- statusLine overrides it otherwise); false leaves it unrun.
+  statusline = { chain_user = true },
 }
 
 ---@class ClaudinhoRemovedOption
@@ -444,6 +447,9 @@ function M.normalize_new_keys(config)
       is_boolean
     )
   end
+
+  local statusline = ensure_table(config, "statusline", "statusline", defaults.statusline)
+  check(statusline, "chain_user", "statusline.chain_user", defaults.statusline.chain_user, is_boolean)
 end
 
 ---The configuration of the running plugin, or the defaults before `setup`. It reads the plugin state without loading

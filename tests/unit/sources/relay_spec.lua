@@ -54,7 +54,7 @@ describe("sources.relay", function()
   end)
 
   describe("main()", function()
-    local sent, out, stdin_reads, env
+    local sent, out, stdin_reads, env, spawned, spawn_raises
 
     ---@param kind string|nil
     ---@return integer
@@ -74,11 +74,17 @@ describe("sources.relay", function()
           table.insert(sent, { port = port, request = request })
           return true
         end,
+        spawn_user = function(cmd, body)
+          table.insert(spawned, { cmd = cmd, body = body })
+          if spawn_raises then
+            error("spawn failed")
+          end
+        end,
       })
     end
 
     before_each(function()
-      sent, out, stdin_reads = {}, {}, 0
+      sent, out, stdin_reads, spawned, spawn_raises = {}, {}, 0, {}, false
       env = { CLAUDINHO_PORT = "40123", CLAUDINHO_TOKEN = "tab-token" }
     end)
 
@@ -122,6 +128,81 @@ describe("sources.relay", function()
       assert.equals(0, run("hook"))
 
       assert.are.same({}, sent)
+    end)
+
+    describe("chaining the user statusLine", function()
+      local CMD = 'sh "$HOME/dotfiles/.claude/statusline.sh"'
+
+      it("chains the user statusLine after posting", function()
+        env.CLAUDINHO_CHAIN_CMD = CMD
+
+        assert.equals(0, run("statusline"))
+
+        assert.equals(1, #sent)
+        assert.are.same({ "\n" }, out)
+        assert.equals(1, #spawned)
+        assert.equals(CMD, spawned[1].cmd)
+        assert.equals('{"session_id":"s1"}', spawned[1].body)
+      end)
+
+      it("does not chain without CLAUDINHO_CHAIN_CMD or with an empty one", function()
+        assert.equals(0, run("statusline"))
+        env.CLAUDINHO_CHAIN_CMD = ""
+        assert.equals(0, run("statusline"))
+
+        assert.are.same({}, spawned)
+        assert.equals(2, #sent)
+      end)
+
+      it("does not chain for a hook", function()
+        env.CLAUDINHO_CHAIN_CMD = CMD
+
+        assert.equals(0, run("hook"))
+
+        assert.equals(1, #sent)
+        assert.are.same({}, spawned)
+      end)
+
+      it("does not chain a command that is the relay itself", function()
+        env.CLAUDINHO_CHAIN_CMD = "nvim --clean -l /x/claudinho/sources/relay.lua statusline"
+
+        assert.equals(0, run("statusline"))
+
+        assert.are.same({}, spawned)
+      end)
+
+      it("only skips the chain when CLAUDINHO_CHAINED is 1", function()
+        env.CLAUDINHO_CHAIN_CMD = CMD
+        env.CLAUDINHO_CHAINED = "1"
+
+        assert.equals(0, run("statusline"))
+
+        assert.equals(1, stdin_reads)
+        assert.are.same({ "\n" }, out)
+        assert.equals(1, #sent)
+        assert.are.same({}, spawned)
+      end)
+
+      it("still exits 0 and prints the empty line when the spawn raises", function()
+        env.CLAUDINHO_CHAIN_CMD = CMD
+        spawn_raises = true
+
+        assert.equals(0, run("statusline"))
+
+        assert.are.same({ "\n" }, out)
+        assert.equals(1, #spawned)
+      end)
+
+      it("chains even without a port, sending nothing", function()
+        env.CLAUDINHO_CHAIN_CMD = CMD
+        env.CLAUDINHO_PORT = nil
+
+        assert.equals(0, run("statusline"))
+
+        assert.are.same({}, sent)
+        assert.equals(1, #spawned)
+        assert.equals(CMD, spawned[1].cmd)
+      end)
     end)
 
     it("exits 0 when the network step raises", function()
