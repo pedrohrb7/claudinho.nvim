@@ -8,6 +8,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-24
+
 ### Added
 
 - `statusline.chain_user` (default `true`): runs the `statusLine` of your own Claude settings from the relay of each tab. With `false` it is not run. A value that is not a boolean gives an error message and uses `true`. It applies to new tabs and to `tab-restart`.
@@ -114,7 +116,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 - `diff_opts.auto_close_on_accept` and `diff_opts.show_diff_stats`: they had no effect.
 - `queue_timeout`: it had no effect.
 
-[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.2.0
 [0.1.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.1.0
