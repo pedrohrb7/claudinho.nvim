@@ -484,6 +484,222 @@ describe("window", function()
       assert.is_false(window.is_visible())
     end)
 
+    for _, name in ipairs({ "right", "left", "bottom", "float", "tab" }) do
+      it(
+        ("wiping the buffer of the active tab shows the neighbour in a window that comes back (%s)"):format(name),
+        function()
+          layout = name
+          setup_plugin()
+          sessions.setup_autocmds()
+          local first = assert(sessions.new())
+          local second = assert(sessions.new())
+          local second_buf = second.buf
+
+          vim.cmd("bwipeout! " .. second_buf)
+
+          assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+          assert.same({ first.number }, sessions.numbers())
+          assert.equals(first.number, sessions.state.active)
+          local win = assert(window.win())
+          assert.is_true(vim.api.nvim_win_is_valid(win))
+          assert.equals(first.buf, vim.api.nvim_win_get_buf(win))
+          assert.is_false(vim.api.nvim_buf_is_valid(second_buf))
+        end
+      )
+    end
+
+    it("wiping the buffer of the active tab keeps the cursor in the editor when it was there", function()
+      sessions.setup_autocmds()
+      assert(sessions.new())
+      local second = assert(sessions.new())
+      local claude_win = assert(window.win())
+      for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        if w ~= claude_win then
+          vim.api.nvim_set_current_win(w)
+          break
+        end
+      end
+      assert.are_not.equals(claude_win, vim.api.nvim_get_current_win())
+
+      vim.cmd("bwipeout! " .. second.buf)
+
+      assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+      local after = window.win()
+      assert.is_truthy(after)
+      assert.are_not.equals(after, vim.api.nvim_get_current_win())
+    end)
+
+    it("wiping the buffer of the active tab keeps the cursor in the Claude window when it was there", function()
+      sessions.setup_autocmds()
+      assert(sessions.new())
+      local second = assert(sessions.new())
+      local before = assert(window.win())
+      vim.api.nvim_set_current_win(before)
+      assert.equals(before, vim.api.nvim_get_current_win())
+
+      vim.cmd("bwipeout! " .. second.buf)
+
+      assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+      local after = window.win()
+      assert.is_truthy(after)
+      assert.equals(after, vim.api.nvim_get_current_win())
+    end)
+
+    it("wiping the buffer of a tab that is not active leaves the window on the active tab", function()
+      sessions.setup_autocmds()
+      local first = assert(sessions.new())
+      local second = assert(sessions.new())
+      local win = assert(window.win())
+      assert.is_true(sessions.activate(1))
+
+      vim.cmd("bwipeout! " .. second.buf)
+      pause(100)
+
+      assert.equals(win, window.win())
+      assert.equals(first.buf, vim.api.nvim_win_get_buf(win))
+      assert.same({ first.number }, sessions.numbers())
+      assert.equals(first.number, sessions.state.active)
+    end)
+
+    it("wiping the buffer of the only tab closes the window and leaves no active tab", function()
+      sessions.setup_autocmds()
+      local first = assert(sessions.new())
+
+      vim.cmd("bwipeout! " .. first.buf)
+      pause(100)
+
+      assert.is_false(window.is_visible())
+      assert.is_nil(sessions.state.active)
+      assert.same({}, sessions.numbers())
+    end)
+
+    it(
+      "wiping the active tab with a waiting diff on the neighbour: the diff opens first and keeps the cursor",
+      function()
+        sessions.setup_autocmds()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        -- A waiting diff that takes the cursor when it opens, as a real one does.
+        local co = coroutine.create(function()
+          coroutine.yield()
+          vim.cmd("new")
+        end)
+        coroutine.resume(co)
+        first.pending_diffs = { { co = co } }
+        vim.api.nvim_set_current_win((assert(window.win())))
+        local inserts = startinserts
+
+        vim.cmd("bwipeout! " .. second.buf)
+
+        assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+        assert.same({}, first.pending_diffs)
+        assert.equals("dead", coroutine.status(co))
+        assert.are_not.equals(window.win(), vim.api.nvim_get_current_win())
+        assert.equals(inserts, startinserts)
+      end
+    )
+
+    for _, case in ipairs({
+      { active = 2, wipe = { 2, 3 }, shown = 1 },
+      { active = 3, wipe = { 3, 2 }, shown = 1 },
+      { active = 1, wipe = { 1, 2 }, shown = 3 },
+    }) do
+      it(
+        ("wiping tabs %d and %d in one command with tab %d active leaves the window on tab %d"):format(
+          case.wipe[1],
+          case.wipe[2],
+          case.active,
+          case.shown
+        ),
+        function()
+          sessions.setup_autocmds()
+          local tabs = { assert(sessions.new()), assert(sessions.new()), assert(sessions.new()) }
+          assert.is_true(sessions.activate(case.active))
+
+          vim.cmd(("bwipeout! %d %d"):format(tabs[case.wipe[1]].buf, tabs[case.wipe[2]].buf))
+
+          assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+          assert.equals(case.shown, sessions.state.active)
+          assert.equals(tabs[case.shown].buf, vim.api.nvim_win_get_buf((assert(window.win()))))
+          assert.same({ case.shown }, sessions.numbers())
+        end
+      )
+    end
+
+    it("float: a waiting diff of the neighbour finds the window and hides it, and no terminal mode starts", function()
+      layout = "float"
+      setup_plugin()
+      sessions.setup_autocmds()
+      local first = assert(sessions.new())
+      local second = assert(sessions.new())
+      -- What the diff does when it opens: the float hides under it (rule 25).
+      local co = coroutine.create(function()
+        coroutine.yield()
+        vim.api.nvim_exec_autocmds("User", { pattern = "ClaudinhoDiffOpened", modeline = false })
+      end)
+      coroutine.resume(co)
+      first.pending_diffs = { { co = co } }
+      vim.api.nvim_set_current_win((assert(window.win())))
+      local inserts = startinserts
+
+      vim.cmd("bwipeout! " .. second.buf)
+
+      assert.is_true(vim.wait(500, function()
+        return coroutine.status(co) == "dead"
+      end, 10))
+      assert.is_true(window.state.hidden_by_diff)
+      assert.is_false(window.is_visible())
+      assert.equals(inserts, startinserts)
+    end)
+
+    it("wiping the active tab and then closing its neighbour in the same step still brings the window back", function()
+      sessions.setup_autocmds()
+      local tabs = { assert(sessions.new()), assert(sessions.new()), assert(sessions.new()) }
+      assert.is_true(sessions.activate(2))
+
+      vim.cmd("bwipeout! " .. tabs[2].buf)
+      assert.is_true(sessions.close(3))
+
+      assert.is_true(vim.wait(500, window.is_visible, 10), "the Claude window did not come back")
+      assert.equals(1, sessions.state.active)
+      assert.equals(tabs[1].buf, vim.api.nvim_win_get_buf((assert(window.win()))))
+      assert.is_nil(sessions.state.reopen)
+
+      -- Nothing waits any more: a hidden window stays hidden.
+      window.hide()
+      pause(100)
+      assert.is_false(window.is_visible())
+    end)
+
+    it("a window the user closed with :close stays closed when the active tab is wiped later", function()
+      sessions.setup_autocmds()
+      local first = assert(sessions.new())
+      local second = assert(sessions.new())
+      vim.api.nvim_set_current_win((assert(window.win())))
+      vim.cmd("close")
+      pause(50)
+
+      vim.cmd("bwipeout! " .. second.buf)
+      pause(100)
+
+      assert.is_false(window.is_visible())
+      assert.same({ first.number }, sessions.numbers())
+      assert.equals(first.number, sessions.state.active)
+    end)
+
+    it("a window the user hid stays hidden when the active tab is wiped later", function()
+      sessions.setup_autocmds()
+      local first = assert(sessions.new())
+      local second = assert(sessions.new())
+      window.hide()
+
+      vim.cmd("bwipeout! " .. second.buf)
+      pause(100)
+
+      assert.is_false(window.is_visible())
+      assert.equals(first.number, sessions.state.active)
+    end)
+
     it("a restart puts the new buffer in the window", function()
       terminal_cmd = env.exit_cmd(0)
       setup_plugin()

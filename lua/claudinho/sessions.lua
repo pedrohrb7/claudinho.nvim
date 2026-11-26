@@ -11,7 +11,7 @@ local notify = require("claudinho.notify")
 local M = {}
 
 ---@type ClaudinhoSessionsState
-M.state = { tabs = {}, active = nil, by_server = {} }
+M.state = { tabs = {}, active = nil, by_server = {}, reopen = nil }
 
 local AUGROUP = "ClaudinhoSessions"
 
@@ -157,13 +157,11 @@ local function open_pending(s)
   end
 end
 
----Make a tab the active one: the selection goes to it, its waiting diffs open, the bar is drawn again.
----@param n integer
-local function set_active(n)
-  local s = M.state.tabs[n]
-  local previous = M.state.active
-  M.state.active = n
-  if previous ~= n then
+---What a tab that became the active one gets: the selection goes to it, its waiting diffs open, the bar is drawn again.
+---@param s ClaudinhoSession
+---@param changed boolean The active tab was another one
+local function activated(s, changed)
+  if changed then
     -- A module that is not loaded has no selection to send.
     local selection = package.loaded["claudinho.selection"]
     if type(selection) == "table" and type(selection.resend_latest) == "function" then
@@ -172,6 +170,52 @@ local function set_active(n)
   end
   open_pending(s)
   redraw()
+end
+
+---Make a tab the active one: the selection goes to it, its waiting diffs open, the bar is drawn again.
+---@param n integer
+local function set_active(n)
+  local s = M.state.tabs[n]
+  local previous = M.state.active
+  M.state.active = n
+  activated(s, previous ~= n)
+end
+
+---Show the window again after Neovim closed it together with the buffer of the active tab (see `M.close`), with
+---whatever tab is active now. The window comes first, without the cursor, so a diff that opens finds it (a float hides
+---under a diff, rule 25); then the waiting diffs of that tab open. The cursor goes to the window, and the terminal mode
+---starts, only when it was there, no diff took it and the window is still visible.
+local function reopen_window()
+  local reopen = M.state.reopen
+  if not reopen then
+    return
+  end
+  local s = M.active()
+  if not s then
+    M.state.reopen = nil
+    return
+  end
+  -- A tab that is closing (this ran inside the wait of its close): its close schedules this again.
+  if s.closing then
+    return
+  end
+  M.state.reopen = nil
+  local win = window()
+  local before = vim.api.nvim_get_current_win()
+  local can_show = win ~= nil and type(win.show) == "function"
+  if can_show then
+    win.show({ focus = false })
+  end
+  activated(s, true)
+  if
+    can_show
+    and reopen.focused
+    and vim.api.nvim_get_current_win() == before
+    and type(win.is_visible) == "function"
+    and win.is_visible()
+  then
+    win.show({ focus = true })
+  end
 end
 
 ---Start a new tab with the lowest free number, in the current folder of the window. On success it becomes the active
@@ -270,6 +314,17 @@ function M.close(n, opts)
 
   -- The window stops showing the buffer that is about to go, and shows the neighbour's.
   local win = window()
+  -- Neovim closed the window before it fired the event when it showed this buffer: read that before anything asks for
+  -- it. A reopening that is still waiting (another tab of the same command went first) counts as well, whichever way
+  -- this tab closes.
+  local gone
+  if M.state.active == n and win then
+    local record = opts and opts.buf_gone and type(win.take_closed) == "function" and win.take_closed(s.buf) or nil
+    local waiting = M.state.reopen
+    if record or waiting then
+      gone = { focused = (record and record.focused or waiting and waiting.focused) == true }
+    end
+  end
   if win and type(win.release) == "function" and M.state.active == n then
     local neighbour = next_active and M.state.tabs[next_active]
     win.release(s.buf, neighbour and neighbour.buf or nil)
@@ -284,10 +339,18 @@ function M.close(n, opts)
   end
 
   if M.state.active == n then
-    if next_active then
+    if next_active and gone then
+      -- Neovim closed the window before the event, so there is nothing to give to the neighbour here. The window is
+      -- shown again after the event, once the registry has settled, and before the waiting diffs of the neighbour
+      -- open (they find the window, as after a tab switch). Which tab is active then decides what it shows.
+      M.state.active = next_active
+      M.state.reopen = gone
+      vim.schedule(reopen_window)
+    elseif next_active then
       set_active(next_active)
     else
       M.state.active = nil
+      M.state.reopen = nil
       if win and type(win.close) == "function" then
         win.close()
       end
@@ -410,6 +473,7 @@ function M.kill_all()
   M.state.tabs = {}
   M.state.by_server = {}
   M.state.active = nil
+  M.state.reopen = nil
   if win and type(win.close) == "function" then
     win.close()
   end

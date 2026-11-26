@@ -8,6 +8,10 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+### Fixed
+
+- `:bwipeout` or `:bdelete` of the buffer of the active tab, with other tabs open, now shows the next tab in the Claude window again. The window used to stay closed. The cursor goes back to the Claude window only if it was there (and nothing else, like a diff, took it). Wiping several tabs in the same command keeps the window open on the one that remains. Closing the Claude window and wiping the active tab's buffer in the same command (`:close | bwipeout! #`) also brings the window back.
+
 ## [0.3.1] - 2026-11-24
 
 ### Added

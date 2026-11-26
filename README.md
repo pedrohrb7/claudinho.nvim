@@ -309,6 +309,7 @@ Os textos saem em inglês, como mensagens do plugin.
 - Com `laststatus=3`, a statusline da janela do Claude só aparece quando ela está em foco, e ocupa só as colunas dela; com `laststatus=0`, nunca.
 - Recarregar os módulos do plugin com abas abertas não é suportado: o estado em memória se perde e as abas antigas só fecham com o Neovim.
 - Com buffers modificados, `:wqa` grava os arquivos e para uma vez com E948, com as abas e os diffs intactos; rode `:wqa` ou `:qa` de novo para sair. `:qa` com buffers modificados dá E37/E162 e mantém as abas; `:qa!` sai e encerra as abas.
+- `:bwipeout` ou `:bdelete` do buffer da aba ativa, com outras abas abertas, mostra a próxima aba na janela do Claude (no tick seguinte, com o cursor na janela só se ele estava nela). Fechar a janela do Claude e apagar o buffer da aba ativa no mesmo comando ou mapeamento (`:close | bwipeout! #`, ou teclas que rodam no mesmo passo do laço) traz a janela de volta, porque nenhum evento do Neovim distingue isso de um `:bwipeout`. Uma janela fechada ou escondida num passo anterior continua fechada.
 - O token de cada aba fica no ambiente do processo do Claude e dos filhos dele (`CLAUDINHO_TOKEN`), a mesma fronteira do lock file, que o seu usuário já lê.
 
 ## Conexão do CLI e o `/ide`

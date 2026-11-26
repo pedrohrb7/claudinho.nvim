@@ -155,12 +155,14 @@
 ---@field tabs table<integer, ClaudinhoSession>
 ---@field active integer|nil
 ---@field by_server table<integer, integer> -- server id -> tab number
+---@field reopen { focused: boolean }|nil -- the window Neovim closed with a wiped buffer comes back after the event
 
 -- The Claude window (lua/claudinho/ui/window.lua)
 ---@class ClaudinhoWindowState
 ---@field win integer|nil
 ---@field tabpage integer|nil
 ---@field hidden_by_diff boolean -- a diff hid the float; only toggle, open or focus bring it back
+---@field closed { buf: integer, focused: boolean }|nil -- the window closed with the buffer Neovim is wiping; read once by `take_closed`
 
 -- Usage limits read from the status line JSON (lua/claudinho/sources/session_data.lua)
 ---@class ClaudinhoUsageWindow

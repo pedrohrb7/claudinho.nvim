@@ -1041,6 +1041,256 @@ describe("sessions", function()
       assert.equals(0, count("session.close.1"))
       assert.equals(s, sessions.state.tabs[1])
     end)
+    describe("when Neovim closed the window with the wiped buffer", function()
+      local queue
+
+      ---The window module remembers the close of the window; `schedule` queues instead of running at once.
+      local function window_closed_with(s, focused)
+        local win = package.loaded["claudinho.ui.window"]
+        local record = { buf = s.buf, focused = focused }
+        win.take_closed = function(buf)
+          if record and record.buf == buf then
+            local taken = { focused = record.focused }
+            record = nil
+            return taken
+          end
+          return nil
+        end
+      end
+
+      local function wipe(s)
+        callback_of("BufWipeout")({ buf = s.buf })
+      end
+
+      local function run_queue()
+        local pending = queue
+        queue = {}
+        for _, callback in ipairs(pending) do
+          callback()
+        end
+      end
+
+      before_each(function()
+        queue = {}
+        state.current_win = 1
+        stub(vim, "schedule", function(callback)
+          table.insert(queue, callback)
+        end)
+        stub(vim.api, "nvim_get_current_win", function()
+          return state.current_win
+        end)
+        state.visible = true
+        package.loaded["claudinho.ui.window"].is_visible = function()
+          return state.visible
+        end
+        sessions.setup_autocmds()
+      end)
+
+      it("makes the neighbour active at once and shows the window after the event", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        window_closed_with(second, false)
+        local shown = #state.window_show
+        local resent = state.resend
+
+        wipe(second)
+
+        assert.equals(first, sessions.active())
+        assert.is_nil(sessions.state.tabs[2])
+        assert.equals(shown, #state.window_show)
+        assert.equals(resent, state.resend)
+
+        run_queue()
+
+        assert.equals(shown + 1, #state.window_show)
+        assert.same({ focus = false }, state.window_show[#state.window_show])
+        assert.equals(resent + 1, state.resend)
+        assert.is_nil(sessions.state.reopen)
+      end)
+
+      it("takes the focus only when the cursor was in the window", function()
+        assert(sessions.new())
+        local second = assert(sessions.new())
+        window_closed_with(second, true)
+
+        wipe(second)
+        run_queue()
+
+        assert.same({ focus = true }, state.window_show[#state.window_show])
+      end)
+
+      it("does not take the focus when a waiting diff took the cursor", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        local co = coroutine.create(function()
+          coroutine.yield()
+          state.current_win = 7
+        end)
+        coroutine.resume(co)
+        first.pending_diffs = { { co = co } }
+        window_closed_with(second, true)
+
+        wipe(second)
+        run_queue()
+
+        assert.same({}, first.pending_diffs)
+        assert.same({ focus = false }, state.window_show[#state.window_show])
+      end)
+
+      it("opens the waiting diffs of the neighbour after the event and before the window is shown", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        local pending = waiting_diff("a")
+        first.pending_diffs = { pending }
+        window_closed_with(second, false)
+
+        wipe(second)
+
+        assert.equals(0, count("diff.a.open"))
+        assert.equals(1, #first.pending_diffs)
+
+        table.insert(log, "queue")
+        run_queue()
+
+        assert.equals(1, count("diff.a.open"))
+        local order = {}
+        for _, entry in ipairs(log) do
+          if entry == "queue" or entry == "diff.a.open" or entry == "window.show" then
+            table.insert(order, entry)
+          end
+        end
+        assert.same({ "window.show", "window.show", "queue", "window.show", "diff.a.open" }, order)
+      end)
+
+      it("shows the tab that is active when the callback runs, not the one that was chosen", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        local third = assert(sessions.new())
+        assert.is_true(sessions.activate(2))
+        window_closed_with(second, false)
+
+        wipe(second)
+        assert.equals(third, sessions.active())
+        sessions.activate(1)
+        local shown = #state.window_show
+        run_queue()
+
+        assert.equals(first, sessions.active())
+        assert.equals(shown + 1, #state.window_show)
+      end)
+
+      it("keeps the reopening when the neighbour is wiped in the same command", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        local third = assert(sessions.new())
+        assert.is_true(sessions.activate(2))
+        window_closed_with(second, true)
+        local shown = #state.window_show
+
+        wipe(second)
+        wipe(third)
+
+        assert.equals(first, sessions.active())
+        assert.equals(shown, #state.window_show)
+        run_queue()
+
+        assert.equals(shown + 2, #state.window_show)
+        assert.same({ focus = false }, state.window_show[#state.window_show - 1])
+        assert.same({ focus = true }, state.window_show[#state.window_show])
+        assert.equals(first, sessions.active())
+      end)
+
+      it("shows the window before a waiting diff opens and leaves it unfocused when the diff hid it", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        -- A float that hides under the diff (rule 25): the diff finds the window, hides it, and nothing is visible.
+        local co = coroutine.create(function()
+          coroutine.yield()
+          table.insert(log, "diff.opened")
+          state.visible = false
+        end)
+        coroutine.resume(co)
+        first.pending_diffs = { { co = co } }
+        window_closed_with(second, true)
+        local shown = #state.window_show
+
+        wipe(second)
+        run_queue()
+
+        assert.equals(shown + 1, #state.window_show)
+        assert.same({ focus = false }, state.window_show[#state.window_show])
+        local order = {}
+        for _, entry in ipairs(log) do
+          if entry == "diff.opened" or entry == "window.show" then
+            table.insert(order, entry)
+          end
+        end
+        assert.same({ "window.show", "window.show", "window.show", "diff.opened" }, order)
+      end)
+
+      it("keeps the reopening when the active tab then closes the other way", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        local third = assert(sessions.new())
+        assert.is_true(sessions.activate(2))
+        window_closed_with(second, false)
+        local shown = #state.window_show
+
+        wipe(second)
+        assert.equals(third, sessions.active())
+        assert.is_true(sessions.close(3))
+        run_queue()
+
+        assert.equals(first, sessions.active())
+        assert.equals(shown + 1, #state.window_show)
+        assert.is_nil(sessions.state.reopen)
+      end)
+
+      it("does not show a tab that is closing when the callback runs inside its close", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        window_closed_with(second, false)
+        wipe(second)
+        local shown = #state.window_show
+
+        first.closing = true
+        run_queue()
+
+        assert.equals(shown, #state.window_show)
+        assert.same({ focused = false }, sessions.state.reopen)
+      end)
+
+      it("shows nothing when the last tab is wiped as well", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        window_closed_with(second, false)
+        wipe(second)
+        local shown = #state.window_show
+
+        wipe(first)
+        run_queue()
+
+        assert.is_nil(sessions.active())
+        assert.is_nil(sessions.state.reopen)
+        assert.equals(shown, #state.window_show)
+        assert.equals(1, count("window.close"))
+      end)
+
+      it("leaves the window alone when the window did not close with the buffer", function()
+        local first = assert(sessions.new())
+        local second = assert(sessions.new())
+        window_closed_with({ buf = 9999 }, false)
+        local shown = #state.window_show
+
+        wipe(second)
+        run_queue()
+
+        assert.equals(first, sessions.active())
+        assert.equals(shown, #state.window_show)
+        assert.same({}, queue)
+      end)
+    end)
+
     describe("with the real session close", function()
       local deleted
 

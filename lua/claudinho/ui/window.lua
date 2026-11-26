@@ -12,7 +12,7 @@ local logger = require("claudinho.logger")
 local M = {}
 
 ---@type ClaudinhoWindowState
-M.state = { win = nil, tabpage = nil, hidden_by_diff = false }
+M.state = { win = nil, tabpage = nil, hidden_by_diff = false, closed = nil }
 
 local AUGROUP = "ClaudinhoWindow"
 local ready = false
@@ -430,6 +430,19 @@ function M.release(buf, fallback)
   end
 end
 
+---A buffer that Neovim is wiping closes its windows before `BufWipeout`. Tell whether the Claude window has just been
+---closed that way while it showed `buf`, and whether the cursor was in it. The record is read once.
+---@param buf integer|nil
+---@return { focused: boolean }|nil
+function M.take_closed(buf)
+  local closed = M.state.closed
+  M.state.closed = nil
+  if closed and buf and closed.buf == buf then
+    return { focused = closed.focused }
+  end
+  return nil
+end
+
 ---Let the plugin swap the buffer of the window (a restart puts a new buffer in it). `refresh` locks it again.
 function M.unlock()
   local win = valid_win()
@@ -660,6 +673,25 @@ function M.setup()
       redraw_band()
     end,
   })
+  -- Neovim closes the windows of a buffer it wipes before it fires `BufWipeout`: remember that the Claude window
+  -- closed, for `take_closed`, until the end of this step of the main loop. The events of a wipe and of a user close
+  -- that is followed by a wipe in the same command (`:close | bwipeout! #`) are the same, so this is the limit.
+  vim.api.nvim_create_autocmd("WinClosed", {
+    group = group,
+    callback = function(args)
+      local win = tonumber(args.match)
+      if not win or win ~= M.state.win or not vim.api.nvim_win_is_valid(win) then
+        return
+      end
+      local record = { buf = vim.api.nvim_win_get_buf(win), focused = win == vim.api.nvim_get_current_win() }
+      M.state.closed = record
+      vim.schedule(function()
+        if M.state.closed == record then
+          M.state.closed = nil
+        end
+      end)
+    end,
+  })
   -- Any window that changes size can move the Claude window, and with `laststatus=3` the status sits in its columns.
   vim.api.nvim_create_autocmd("WinResized", {
     group = group,
@@ -720,7 +752,7 @@ function M.teardown()
   moving_edge = false
   seen_wins = {}
   require("claudinho.ui.status").left_mode = nil
-  M.state = { win = nil, tabpage = nil, hidden_by_diff = false }
+  M.state = { win = nil, tabpage = nil, hidden_by_diff = false, closed = nil }
 end
 
 return M

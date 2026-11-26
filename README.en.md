@@ -309,6 +309,7 @@ The texts are in English, as plugin messages.
 - With `laststatus=3`, the statusline of the Claude window only shows while it is focused, and only in the columns of that window; with `laststatus=0`, never.
 - Reloading the plugin modules with open tabs is not supported: the in-memory state is lost and the old tabs only close with Neovim.
 - With modified buffers, `:wqa` writes them and stops once with E948, with the tabs and diffs intact; run `:wqa` or `:qa` again to leave. `:qa` with modified buffers gives E37/E162 and keeps the tabs; `:qa!` leaves and ends the tabs.
+- `:bwipeout` or `:bdelete` of the buffer of the active tab, with other tabs open, shows the next tab in the Claude window (on the next tick, with the cursor in the window only if it was there). Closing the Claude window and wiping the active tab's buffer in the same command or mapping (`:close | bwipeout! #`, or keys that run in the same loop step) brings the window back, because no Neovim event tells that apart from a `:bwipeout`. A window closed or hidden in an earlier step stays closed.
 - The token of each tab sits in the environment of the Claude process and its children (`CLAUDINHO_TOKEN`), the same boundary as the lock file, which your user already reads.
 
 ## CLI connection and `/ide`
