@@ -201,7 +201,7 @@ require("claudinho").setup({
   track_selection = true,
   focus_after_send = false,  -- foca o terminal depois de um envio aceito
   visual_demotion_delay_ms = 50,
-  connection_wait_delay = 600,   -- ms de espera após a conexão antes de enviar @-mentions na fila
+  connection_wait_delay = 600,   -- ms de espera após a conexão antes de enviar @-mentions na fila e a seleção
   connection_timeout = 10000,    -- ms para o Claude conectar antes de a fila falhar com erro
 
   window = {

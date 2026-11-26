@@ -36,12 +36,13 @@ local function start_error(session, reason)
 end
 
 ---Tell `claudinho.sessions` about a change. The module comes with the tab registry: without it nothing happens.
----@param method "on_change"|"on_exit"
+---@param method "on_change"|"on_exit"|"on_connect"
 ---@param session ClaudinhoSession
-local function report(method, session)
+---@param ... any Further arguments for the method
+local function report(method, session, ...)
   local ok, sessions = pcall(require, "claudinho.sessions")
   if ok and type(sessions) == "table" and type(sessions[method]) == "function" then
-    sessions[method](session)
+    sessions[method](session, ...)
   elseif not ok then
     logger.debug("session", "claudinho.sessions is not available:", tostring(sessions))
   end
@@ -361,10 +362,16 @@ function M.start(session, extra_args)
   end
 
   local server = require("claudinho.server.init").new({
-    on_open = function()
+    on_open = function(client)
       -- The handshake runs in a libuv callback.
       vim.schedule(function()
-        if session.queue and not session.closing then
+        if session.closing then
+          return
+        end
+        -- The selection and the queued @-mentions are independent notifications to Claude: each waits
+        -- connection_wait_delay on its own, and the order between them is not guaranteed.
+        report("on_connect", session, client)
+        if session.queue then
           session.queue:on_open()
         end
       end)

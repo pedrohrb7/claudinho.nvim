@@ -1215,6 +1215,15 @@ function M.resend_latest()
   return M.send_selection_update(selection) == true
 end
 
+---The selection a Claude that just connected gets, nil when tracking is off or nothing is selected.
+---@return table|nil
+function M.latest_for_connect()
+  if not M.state.tracking_enabled then
+    return nil
+  end
+  return M.state.latest_selection
+end
+
 ---Whether a buffer is the Claude terminal, which selection tracking ignores.
 ---A buffer that was wiped is not: a stored buffer number can name one (a popup that wipes itself when you leave
 ---it), and nvim_buf_get_name() raises an error for it.

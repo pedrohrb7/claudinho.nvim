@@ -177,6 +177,9 @@ describe("session", function()
       on_exit = function(session)
         table.insert(sessions_calls, { "on_exit", session })
       end,
+      on_connect = function(session, client)
+        table.insert(sessions_calls, { "on_connect", session, client })
+      end,
       reject_waiting = function(session)
         table.insert(sessions_calls, { "reject_waiting", session })
         session.pending_diffs = {}
@@ -960,6 +963,22 @@ describe("session", function()
       local session = started()
       server_opts.on_open({ id = "c1" })
       assert.equals(1, session.queue.opened)
+    end)
+
+    it("reports the client to the registry", function()
+      local session = started()
+      local client = { id = "c1" }
+      server_opts.on_open(client)
+      assert.equals(1, #sessions_calls)
+      assert.same({ "on_connect", session, client }, sessions_calls[1])
+    end)
+
+    it("does not report a client of a closed session", function()
+      local session = started()
+      session_module.close(session)
+      sessions_calls = {}
+      server_opts.on_open({ id = "c1" })
+      assert.equals(0, #sessions_calls)
     end)
 
     it("does not feed a queue of a closed session", function()

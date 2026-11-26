@@ -508,6 +508,32 @@ function M.on_change(s)
   end
 end
 
+---The Claude of a tab completed its handshake. Rule 30: the Claude of the active tab gets the latest selection, once it
+---is ready (connection_wait_delay ms after its handshake, as for the @-mentions), and only that client. Whether the tab
+---is active is decided when the delay ends, so a tab activated inside the delay gets it then (the activation sent one
+---before Claude was ready: the duplicate is accepted). A tab that stays in the background gets nothing (rule 29) until
+---it is activated.
+---@param s ClaudinhoSession
+---@param client table The client that connected
+function M.on_connect(s, client)
+  if not owns(s) or s.state ~= "running" or not s.server or type(client) ~= "table" then
+    return
+  end
+  local server = s.server
+  local delay = require("claudinho.config").current().connection_wait_delay or 0
+  local wait = math.max(0, (client.connected_at or vim.loop.now()) + delay - vim.loop.now())
+  vim.defer_fn(function()
+    if s.closing or s.server ~= server or not owns(s) or s ~= M.active() or client.state ~= "connected" then
+      return
+    end
+    local selection = package.loaded["claudinho.selection"]
+    local latest = type(selection) == "table" and selection.latest_for_connect and selection.latest_for_connect()
+    if latest then
+      server:send(client, "selection_changed", latest)
+    end
+  end, wait)
+end
+
 ---The process of a tab ended without `close`.
 ---@param s ClaudinhoSession
 function M.on_exit(s)

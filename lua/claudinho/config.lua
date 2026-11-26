@@ -17,7 +17,7 @@ M.defaults = {
   -- When true, focus Claude terminal after a successful send while connected
   focus_after_send = false,
   visual_demotion_delay_ms = 50, -- Milliseconds to wait before demoting a visual selection
-  connection_wait_delay = 600, -- Milliseconds to wait after connection before sending queued @ mentions
+  connection_wait_delay = 600, -- Milliseconds to wait after connection before sending queued @ mentions and the selection
   -- Milliseconds Claude Code has to connect for queued @ mentions. Each one leaves with an error connection_timeout +
   -- connection_wait_delay ms after its send, unless a ready Claude takes the queue first.
   connection_timeout = 10000,

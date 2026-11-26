@@ -745,6 +745,145 @@ describe("sessions", function()
     end)
   end)
 
+  describe("on_connect", function()
+    local now, deferred, sent, latest
+
+    ---A tab with a fake server that records what it sends; `fire` runs the timer that on_connect armed.
+    local function tab()
+      local s = assert(sessions.new())
+      s.server.send = function(_, client, method, params)
+        table.insert(sent, { client = client, method = method, params = params })
+        return true
+      end
+      return s
+    end
+
+    local function connected_client(connected_at)
+      return { id = "c1", state = "connected", connected_at = connected_at or now }
+    end
+
+    local function fire()
+      assert.equals(1, #deferred)
+      deferred[1].fn()
+    end
+
+    before_each(function()
+      now, deferred, sent = 1000, {}, {}
+      latest = { text = "x", filePath = "/work/a.txt" }
+      package.loaded["claudinho"].state.config.connection_wait_delay = 600
+      package.loaded["claudinho.selection"].latest_for_connect = function()
+        return latest
+      end
+      stub(vim.loop, "now", function()
+        return now
+      end)
+      stub(vim, "defer_fn", function(fn, wait)
+        table.insert(deferred, { fn = fn, wait = wait })
+      end)
+    end)
+
+    it("sends the latest selection to the client that connected, once the delay passed", function()
+      local s = tab()
+      local client = connected_client()
+
+      sessions.on_connect(s, client)
+      assert.same({}, sent)
+      fire()
+
+      assert.equals(1, #sent)
+      assert.equals(client, sent[1].client)
+      assert.equals("selection_changed", sent[1].method)
+      assert.equals(latest, sent[1].params)
+    end)
+
+    it("waits what is left of connection_wait_delay since the handshake", function()
+      local s = tab()
+
+      sessions.on_connect(s, connected_client(now - 250))
+      assert.equals(350, deferred[1].wait)
+
+      deferred = {}
+      sessions.on_connect(s, connected_client(now - 900))
+      assert.equals(0, deferred[1].wait)
+    end)
+
+    it("sends to a tab that is a background tab now but is active when the delay ends", function()
+      local s = tab()
+      tab()
+      assert.equals(2, sessions.state.active)
+
+      sessions.on_connect(s, connected_client())
+      assert.equals(1, #deferred)
+      assert.is_true(sessions.activate(1))
+      fire()
+
+      assert.equals(1, #sent)
+    end)
+
+    it("sends nothing when the tab is not the active one when the delay ends", function()
+      local s = tab()
+      sessions.on_connect(s, connected_client())
+      tab()
+
+      fire()
+
+      assert.same({}, sent)
+    end)
+
+    it("sends nothing when the tab is closing when the delay ends", function()
+      local s = tab()
+      sessions.on_connect(s, connected_client())
+      s.closing = true
+
+      fire()
+
+      assert.same({}, sent)
+    end)
+
+    it("sends nothing when the server was replaced inside the delay", function()
+      local s = tab()
+      sessions.on_connect(s, connected_client())
+      -- Another tab's server stands in for the one a restart made; tab 1 is the active tab again.
+      s.server = tab().server
+      assert.is_true(sessions.activate(1))
+
+      fire()
+
+      assert.same({}, sent)
+    end)
+
+    it("sends nothing when the client is no longer connected", function()
+      local s = tab()
+      local client = connected_client()
+      sessions.on_connect(s, client)
+      client.state = "closing"
+
+      fire()
+
+      assert.same({}, sent)
+    end)
+
+    it("sends nothing when tracking is off or nothing is selected", function()
+      local s = tab()
+      sessions.on_connect(s, connected_client())
+      latest = nil
+
+      fire()
+
+      assert.same({}, sent)
+    end)
+
+    it("does nothing for a session that is not a tab, one that is not running, or no client", function()
+      local s = tab()
+      sessions.on_connect(require("claudinho.session").new(8, {}), connected_client())
+      sessions.on_connect(s, nil)
+      s.state = "exited"
+      sessions.on_connect(s, connected_client())
+
+      assert.same({}, deferred)
+    end)
+  end)
+
   describe("router", function()
     it("sends to the server of the active running tab", function()
       local first = assert(sessions.new())
