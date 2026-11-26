@@ -21,7 +21,7 @@ Confirmed bugs that need fixing, one file per bug.
 | [Token do WebSocket é o mesmo token das rotas POST de relay (CLAUDINHO_TOKEN)](2026-11-18-ws-token-reused-as-relay-token.md)                 | low      | Open    |
 | [Conexão HTTP sem autenticação, sem prazo ocioso e sem limite esgota descritores](2026-11-18-http-clients-no-idle-deadline-or-cap.md)        | low      | Open    |
 | [Esc após `:Claudinho send` pode chegar à TUI do Claude (não verificado)](2026-11-18-send-esc-reaches-claude-tui.md)                         | low      | Open    |
-| [Regra 30: seleção mais recente não é reenviada a aba nova ou reiniciada](2026-11-18-rule30-selection-not-resent-to-new-tab.md)              | medium   | Open    |
+| [Regra 30: seleção mais recente não é reenviada a aba nova ou reiniciada](2026-11-18-rule30-selection-not-resent-to-new-tab.md)              | medium   | Fixed   |
 | [QuitPre fecha a janela do Claude antes da checagem de alterações (E37)](2026-11-18-quitpre-closes-claude-window-before-e37.md)              | low      | Open    |
 | [Janela do Claude deixa de ser a mais externa quando uma sidebar abre do mesmo lado](2026-11-21-claude-window-not-outermost-with-sidebar.md) | medium   | Fixed   |
 | [A `statusLine` do usuário nunca roda nas abas do plugin](2026-11-21-user-statusline-never-runs.md)                                          | medium   | Fixed   |

@@ -1,6 +1,6 @@
 # Regra 30: seleção mais recente não é reenviada a aba nova ou reiniciada
 
-- **Status:** Open
+- **Status:** Fixed (2026-11-26, ainda não lançado; entra no próximo patch)
 - **Reported:** 2026-11-18
 - **Severity:** medium
 - **Environment:** local
@@ -35,6 +35,25 @@ Confirmada (2026-11-25): `set_active` em `lua/claudinho/sessions.lua` chama `sel
 
 ## Fix
 
-Não corrigido.
+Corrigido em 2026-11-26, ainda não lançado (entra no próximo patch). A causa raiz é a confirmada acima.
 
-Questão aberta (resolvida em 2026-11-25): a regra 30 cobre abas novas/reiniciadas? Resposta do usuário: sim. Quando o Claude da aba ativa conecta, ele deve receber a seleção mais recente (`on_open` também deve reenviá-la). A correção entra logo depois do bug do bwipeout.
+- `lua/claudinho/session.lua`: o `on_open` do servidor reporta `on_connect(session, client)` ao registro.
+- `lua/claudinho/sessions.lua`: `M.on_connect` espera `connection_wait_delay`, contado a partir de `connected_at`. Depois envia a seleção mais recente atual, com `server:send`, só a esse cliente. Isso só acontece se, quando o timer dispara, a aba for a aba ativa em execução, com o mesmo servidor, e o cliente ainda estiver conectado.
+- `lua/claudinho/selection.lua`: `latest_for_connect()` retorna nil a menos que o rastreamento esteja habilitado.
+- Uma aba em segundo plano não recebe nada até ser ativada. Uma aba ativada dentro do atraso recebe a seleção quando o atraso termina.
+- Aceito: um duplicado idêntico dentro do atraso é possível. Um segundo cliente da aba ativa também recebe a seleção.
+
+**Arquivos alterados:** `lua/claudinho/session.lua`, `sessions.lua`, `selection.lua`, `config.lua` (só comentário); `tests/unit/session_spec.lua`, `tests/unit/sessions_spec.lua`; `tests/integration/selection_on_connect_spec.lua` (novo); `CHANGELOG.md`, mais as docs da passada de documentação.
+
+**Teste de regressão:** `tests/integration/selection_on_connect_spec.lua`, com 8 casos.
+
+- Vermelhos antes da correção: primeira aba, aba nova, aba reiniciada e o segundo cliente.
+- Guardas: aba em segundo plano (regra 29), `track_selection = false` e troca de aba antes do atraso.
+- Adicionado: ativação dentro do atraso.
+- Testes unitários: o describe de `on_connect` em `tests/unit/sessions_spec.lua`.
+
+**Verificação:** o repro `scratchpad/repro/rule30.lua` agora dá A, primeira aba: `{ 2 }`; B, aba nova: `{ 1 }`; C, aba reiniciada: `{ 0 }`; controle: `{ 3 }`. Antes da correção, A, B e C davam `{}`.
+
+**Gate:** format 0 alterados; check 0 avisos; unit 2419/0/0/43 (seed 12345); integration 755/0/0 no Neovim 0.12.3. Duas rodadas de revisão, veredito final ship.
+
+Questão aberta (resolvida em 2026-11-25): a regra 30 cobre abas novas/reiniciadas? Resposta do usuário: sim. Quando o Claude da aba ativa conecta, ele deve receber a seleção mais recente.
