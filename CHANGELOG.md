@@ -8,6 +8,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-26
+
 ### Fixed
 
 - The Claude of the active tab now receives the latest selection when it connects (new tab, `tab-restart`, or another client on the server of the active tab), after `connection_wait_delay` as for the @-mentions. It used to get it only on the next cursor move. A tab in the background gets it when it becomes active.
@@ -121,7 +123,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 - `diff_opts.auto_close_on_accept` and `diff_opts.show_diff_stats`: they had no effect.
 - `queue_timeout`: it had no effect.
 
-[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.2
 [0.3.1]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.0
 [0.2.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.2.0
