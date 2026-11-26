@@ -1,6 +1,6 @@
 # Statusline mostra o modo `manual` ao iniciar enquanto a TUI está em `auto`
 
-- **Status:** Open
+- **Status:** Dropped
 - **Reported:** 2026-11-22
 - **Severity:** medium
 - **Environment:** local, Claude Code 2.1.330, checkout do repositório (`develop` = 0.3.0 mais a correção não commitada da cadeia da `statusLine` do usuário)
@@ -32,10 +32,14 @@ A statusline mostra `auto` desde a primeira atualização, igual à TUI.
 
 A statusline mostra `manual` e a TUI mostra `auto`. Após um Shift+Tab, os dois concordam. Repete a cada novo início.
 
+## Dropped (2026-11-25)
+
+O usuário relatou em 2026-11-25 que o problema não acontece mais: ao abrir o Claudinho com `permissions.defaultMode = "auto"`, a statusline e a TUI mostram o mesmo modo. Nenhuma causa raiz foi diagnosticada e não se conhece commit que tenha corrigido. Uma ligação plausível, mas não verificada, é a correção da 0.3.1 (`81f38e3 fix: run the user's statusLine from the relay of each tab`), já que a entrada foi registrada enquanto essa correção ainda estava sem commit na árvore de trabalho. Se voltar a acontecer, reabrir esta entrada em vez de criar uma nova.
+
 ## Root cause
 
-Not diagnosed yet.
+Not diagnosed. The bug no longer reproduces.
 
 ## Fix
 
-Not diagnosed yet.
+No fix applied; dropped. See "Dropped" above for the plausible but unverified link to 81f38e3.
