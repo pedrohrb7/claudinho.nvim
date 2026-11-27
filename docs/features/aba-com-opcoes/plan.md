@@ -1,10 +1,12 @@
 # Aba com opções: `:Claudinho new` com as opções do `claude`
 
 - **Date:** 2026-11-19
-- **Status:** Draft
-- **Spec:** [spec.md](spec.md) <!-- quando existir -->
+- **Status:** Approved
+- **Spec:** [spec.md](spec.md)
 - **Decisões do usuário (2026-11-19):** abrir uma aba já configurada (`:Claudinho new --model sonnet --effort medium --permission-mode plan`), com completion; aceitar só as opções válidas, como o `claude` no terminal (regras 1 a 16); uma opção dada no `new` vence a mesma opção do `terminal_cmd` só naquela aba, e o plugin tira a repetida do comando (regra 5); `tab-restart` mantém as opções da abertura (regras 30 a 35); `bypassPermissions` e `dontAsk` abrem sem confirmação, com um aviso (regras 25 a 29). Perfis nomeados ficam para uma feature seguinte.
 - **Revisão 2026-11-19:** o usuário decidiu as três perguntas abertas, todas como recomendado: o `tab-restart` reaplica as opções da abertura mesmo depois de uma troca na TUI (regra 32); `--effort` desconhecido é recusado antes da aba (regra 13); sem prompt inicial nem palavras soltas no `new` (regra 4). Confirmado também: só o `new` ganha opções; `toggle`, `open`, `focus` e `select-model` não mudam (regras 35 a 37).
+- **Aprovação 2026-11-27:** o usuário pediu a spec ("pode especificar a aba-com-opcoes"), o que aprova este plano.
+- **Addendum 2026-11-27:** `--bare` passa a ser opção reservada (regra 6), porque o `claude --bare` não conecta ao servidor da aba (spec, medição M13); `--safe-mode` continua aceito. Muda a regra 6, a regra 7, o caso de borda de `--bare`/`--safe-mode` e o critério "Inválido não abre aba". Ver [Addendum](#addendum-2026-11-27---bare-reservada).
 
 ## Goal
 
@@ -295,3 +297,48 @@ Os textos que o plugin mostra saem em inglês (adendo de idioma da base-ui). Os 
 ## Open questions
 
 Nenhuma em aberto. As três perguntas foram decididas pelo usuário em 2026-11-19 e estão nas regras: restart depois de uma troca na TUI (regra 32), `--effort` desconhecido (regra 13) e prompt inicial (regra 4).
+
+## Addendum 2026-11-27: `--bare` reservada
+
+Origem: decisão do usuário em 2026-11-27, na revisão da [spec](spec.md) (Open question 1, opção (a)). O texto aprovado acima não foi reescrito: onde ele e este adendo divergem, vale este adendo.
+
+Fatos medidos pela spec no Claude Code 2.1.332:
+
+| Medição                                      | Resultado                                                                                                                                                                                          |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M13, `--bare`                                | Prompt na tela e POST da statusline, mas nenhum POST de hook e nenhum handshake WebSocket com o servidor da aba em 20 s: diffs, seleção e @-mentions não chegariam à aba (os envios ficam na fila) |
+| M14, `--safe-mode`                           | Prompt na tela e handshake em cerca de 1,1 s; nenhum POST (statusline e hooks desligados)                                                                                                          |
+| `claude --help` do 2.1.332, entrada `--bare` | A autenticação Anthropic fica só em `ANTHROPIC_API_KEY` ou `apiKeyHelper` via `--settings`; OAuth e keychain nunca são lidos, então a conta logada do usuário não vale nessa aba                   |
+
+### 1. Regra 6: `--bare` entra nas reservadas
+
+A tabela da regra 6 ganha uma linha. `--bare` é recusada antes de criar a aba, como as outras, na forma longa ou com `=`:
+
+| Opções   | Por quê                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------- |
+| `--bare` | O Claude não conecta ao Neovim no modo bare (M13), o mesmo motivo do `--ide`: a aba existe para a conexão |
+
+O erro segue o formato da regra 11, com o motivo `Claude does not connect to Neovim in bare mode`:
+
+`[Claudinho] new: --bare can't be used with new (Claude does not connect to Neovim in bare mode)`
+
+Por consequência das regras 2 e 38, `--bare` deixa de ser opção válida e sai da completion do `new`. Sem o `claude --help` (regra 15), a recusa continua, porque as reservadas não dependem dele.
+
+### 2. Regra 7: o tipo "não conecta ao Neovim"
+
+A regra 7 vale também para um modo novo que não conecta ao servidor da aba, como o `--bare`: até a lista da regra 6 ser atualizada, ele passa ao `claude`. A revisão da lista a cada atualização do Claude medida (risco "Uma versão nova do Claude cria outra opção...") confere também a conexão.
+
+### 3. Caso de borda que muda
+
+Substitui a linha `--bare` ou `--safe-mode` do plano:
+
+| Situação          | Comportamento esperado                                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new --bare`      | Recusado: opção reservada (regra 6 deste adendo); nenhuma aba                                                                                                                                                                               |
+| `new --safe-mode` | Aceito; a aba conecta ao próprio servidor (M14). Statusline e hooks não rodam: o status fica parcial (sem modelo nem esforço; o modo pela leitura do rodapé), como com `disableAllHooks` (edge case do status-interativo). O README explica |
+
+### 4. Critério de sucesso que muda
+
+O critério "Inválido não abre aba" ganha `new --bare` na lista de entradas: `--permission-mode foo`, `--effort foo`, `--foo`, `--model` sem valor, uma palavra solta (`new hello`) e as opções reservadas `--resume x` e `--bare`: nenhuma aba, nenhum servidor, lock file em `~/.claude/ide/` nem arquivo de settings sobra, e um erro diz o que estava errado.
+
+O README (pt e en) já lista as reservadas com o motivo (Scope e Documentação): a lista passa a ter `--bare`, e a explicação do `--safe-mode` fica sem o `--bare`.
