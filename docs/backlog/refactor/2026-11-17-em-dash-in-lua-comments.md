@@ -26,3 +26,5 @@ Baixo: só comentários.
 ## Out of scope
 
 Mudanças de comportamento do plugin.
+
+- Visto de novo (2026-11-28, feature aba-com-opcoes, Task 11, sessão principal): `tests/unit/send_complete_event_spec.lua:7` ainda tem o em dash ("disconnected path — that delivery is debounced and never re-enters send_at_mention)"), detectado pelo comando de critérios da spec (`rg -n "\x{2014}" ... lua tests ...`). A feature não tocou o arquivo (última alteração em ecad272).

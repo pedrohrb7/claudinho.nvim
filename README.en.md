@@ -50,29 +50,62 @@ With lazy.nvim, the same mapping goes in `keys`, with `mode = "x"`:
 
 `:Claudinho` with no subcommand is the same as `:Claudinho toggle`. The command completes the subcommands, the tab numbers (for `tab`, `tab-close` and `tab-restart`) and files (for `add`). An unknown subcommand shows an error with the list of valid ones.
 
-| Subcommand                 | What it does                                                                                                                                                                           |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `toggle`                   | Hides the window if it is visible; otherwise shows it. With no tabs, creates tab 1                                                                                                     |
-| `open`                     | Shows the window and focuses the terminal (already visible: only focuses). With no tabs, creates tab 1                                                                                 |
-| `hide`                     | Hides the window. The session keeps running                                                                                                                                            |
-| `focus`                    | Shows and focuses the window; with it focused, hides it. With no tabs, creates tab 1                                                                                                   |
-| `new`                      | Creates a new tab, with the lowest free number, in Neovim's current directory (`:pwd`)                                                                                                 |
-| `tab <n>`                  | Activates tab `n` and shows the window                                                                                                                                                 |
-| `tab-next`, `tab-prev`     | Activate the next or the previous tab (they wrap around)                                                                                                                               |
-| `tab-close [n]`            | Ends tab `n`, or the active one without a number: rejects its diffs, ends the process and removes the lock file. Asks no confirmation                                                  |
-| `tab-restart <n>`          | Reopens Claude in an ended tab, with the same number and in the same directory, resuming the conversation (`--resume`) when it is known. On a running tab, it only warns               |
-| `kill-all`                 | Ends every tab, rejects every diff and closes the window. Asks no confirmation                                                                                                         |
-| `send`                     | Sends the visual selection (or the files selected in the tree) as an @-mention to the active tab                                                                                       |
-| `add {file} [start] [end]` | Adds a file (and, optionally, a line range) to the context of the active tab                                                                                                           |
-| `tree-add`                 | Adds the file (or the selected files) of the tree to the context                                                                                                                       |
-| `send-text {text}`         | Types the text in the terminal of the active tab and submits it. `:Claudinho! send-text {text}` or `send-text! {text}` only inserts it, without submitting                             |
-| `diff-accept`, `diff-deny` | Accept or reject the diff of the current window                                                                                                                                        |
-| `close-all-diffs`          | Closes the diffs Claudinho itself opened, in every tab; requests waiting for a tab to be activated are rejected                                                                        |
-| `select-model`             | Picks a model (the `models` list). With a running tab, sends `/model <value>` to it, after the [guard](#the-key-guard); with no tabs, creates tab 1 with `claude --model <value>`      |
-| `select-effort`            | Sends `/effort` to the active tab, after the [guard](#the-key-guard), shows the window, focuses the terminal and leaves Claude's effort picker open. With no tabs, it only replies     |
-| `mode-next`                | Sends Shift+Tab to the active tab, after the [guard](#the-key-guard): Claude moves to the next permission mode. It neither shows nor focuses the window. With no tabs, it only replies |
+| Subcommand                 | What it does                                                                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toggle`                   | Hides the window if it is visible; otherwise shows it. With no tabs, creates tab 1                                                                                                                            |
+| `open`                     | Shows the window and focuses the terminal (already visible: only focuses). With no tabs, creates tab 1                                                                                                        |
+| `hide`                     | Hides the window. The session keeps running                                                                                                                                                                   |
+| `focus`                    | Shows and focuses the window; with it focused, hides it. With no tabs, creates tab 1                                                                                                                          |
+| `new [options]`            | Creates a new tab, with the lowest free number, in Neovim's current directory (`:pwd`). With `claude` options, the tab opens with them (see [Tabs with options](#tabs-with-options-new-options))              |
+| `tab <n>`                  | Activates tab `n` and shows the window                                                                                                                                                                        |
+| `tab-next`, `tab-prev`     | Activate the next or the previous tab (they wrap around)                                                                                                                                                      |
+| `tab-close [n]`            | Ends tab `n`, or the active one without a number: rejects its diffs, ends the process and removes the lock file. Asks no confirmation                                                                         |
+| `tab-restart <n>`          | Reopens Claude in an ended tab, with the same number and in the same directory, resuming the conversation (`--resume`) when it is known, and reapplying the options of `new`. On a running tab, it only warns |
+| `kill-all`                 | Ends every tab, rejects every diff and closes the window. Asks no confirmation                                                                                                                                |
+| `send`                     | Sends the visual selection (or the files selected in the tree) as an @-mention to the active tab                                                                                                              |
+| `add {file} [start] [end]` | Adds a file (and, optionally, a line range) to the context of the active tab                                                                                                                                  |
+| `tree-add`                 | Adds the file (or the selected files) of the tree to the context                                                                                                                                              |
+| `send-text {text}`         | Types the text in the terminal of the active tab and submits it. `:Claudinho! send-text {text}` or `send-text! {text}` only inserts it, without submitting                                                    |
+| `diff-accept`, `diff-deny` | Accept or reject the diff of the current window                                                                                                                                                               |
+| `close-all-diffs`          | Closes the diffs Claudinho itself opened, in every tab; requests waiting for a tab to be activated are rejected                                                                                               |
+| `select-model`             | Picks a model (the `models` list). With a running tab, sends `/model <value>` to it, after the [guard](#the-key-guard); with no tabs, creates tab 1 with `claude --model <value>`                             |
+| `select-effort`            | Sends `/effort` to the active tab, after the [guard](#the-key-guard), shows the window, focuses the terminal and leaves Claude's effort picker open. With no tabs, it only replies                            |
+| `mode-next`                | Sends Shift+Tab to the active tab, after the [guard](#the-key-guard): Claude moves to the next permission mode. It neither shows nor focuses the window. With no tabs, it only replies                        |
 
 `send`, `add` and `tree-add` with no tab create tab 1 and deliver the @-mention once it connects. With the active tab ended, they reply `Claude <n> has exited; run :Claudinho tab-restart <n>` and send nothing. Sends go to the active tab only: the other tabs receive nothing from the editor.
+
+### Tabs with options (`new [options]`)
+
+`:Claudinho new` with nothing after it opens the usual tab. With `claude` options, the tab opens with them, and only that tab:
+
+```vim
+:Claudinho new --model sonnet --effort medium --permission-mode plan
+```
+
+- **Accepted forms.** The value follows a space or `=` (`--model sonnet`, `--model=sonnet`). Quotes, backslash and a leading `~` work as in `terminal_cmd`: `--append-system-prompt "be brief"`. No shell is used. A short name (`-n`) is valid only on its own: `-nname` and `-xy` are refused. A value that starts with `-` passes only with `=` (`--model=-x`); after a space, the word is read as another option and the value counts as missing.
+- **Repeated option.** For a single-value option the last one wins (`--model sonnet --model opus` opens with `opus`). `--permission-mode` and `--dangerously-skip-permissions` count as the same option. Options that take several values (like `--add-dir`) are all kept.
+- **Beats `terminal_cmd`.** An option of `new` beats the same option in `terminal_cmd`, on that tab only: `terminal_cmd` does not change and the other tabs stay as they are. The options of `terminal_cmd` that `new` does not repeat apply as usual.
+- **Validation.** The plugin reads `<terminal_cmd> --help` once per Neovim session (2 s at most) and checks the names, the missing value and the choices of each option. An unknown option, a stray word or a value outside the choices gives an error (always shown), for example `[Claudinho] new: unknown option '--foo'`, and no tab is created.
+- **Reserved.** These are always refused, with the reason in the message (`[Claudinho] new: --resume can't be used with new (...)`):
+
+| Options                                                                                           | Reason                                                          |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `--settings`                                                                                      | The plugin passes the tab's own settings file                   |
+| `--ide`                                                                                           | The tab already connects to its own Neovim server               |
+| `-r`, `--resume`, `-c`, `--continue`, `--fork-session`, `--from-pr`, `--teleport`, `--session-id` | `new` always starts a new conversation; tab-restart resumes one |
+| `-p`, `--print`                                                                                   | It answers and exits without opening the Claude TUI             |
+| `--bg`, `--background`, `--desktop`, `--cloud`, `--environment`, `--tmux`                         | The session would run outside the tab's terminal                |
+| `-h`, `--help`, `-v`, `--version`                                                                 | They print and exit                                             |
+| `--bare`                                                                                          | Claude does not connect to Neovim in bare mode                  |
+
+- **Completion.** After `new`, `<Tab>` offers `--model`, `--effort` and `--permission-mode` (the ones not yet on the line), then the other options from `--help`, without the reserved ones. After one of those three (or `--model=`, `--effort=`, `--permission-mode=`), it offers the values: the `value` of each entry in the `models` config, the effort levels and the permission modes from `--help`. After another option that takes a value, it offers nothing. The first completion of the command already starts reading `--help` in the background.
+- **Unreadable `--help`.** Without `--help` (a program that is not Claude, an error, or more than 2 s), validation is reduced: the reserved options are still refused, a single-dash word with more than 2 letters before the `=` (`-cp`, `-r<id>`) is refused as an unknown option, and `--model`, `--effort` and `--permission-mode` need a value. No value is checked (`--permission-mode foo` passes) and the rest goes through as typed: `claude` decides. The completion offers only those three and their values. Once per Neovim session, with `notify = true`, this notice shows: `[Claudinho] Could not read the options of '<cmd> --help' (<reason>): :Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value`. With a missing program there is no notice: the start shows the usual error.
+- **An option only `claude` refuses.** If `claude` exits before it is ready (for example `:Claudinho new --autocompact 5`, which the plugin lets through and `claude` refuses), the tab is undone, the tab that was active before becomes active again, and an error shows, always, with its message: `[Claudinho] new: claude did not start: <message>`. If it exits without saying anything, the message is `exited with code <n>`. Leaving at the folder trust dialog or the `bypassPermissions` dialog counts too. There is no timeout: a tab that never gives a ready signal stays as it is until `claude` exits.
+- **Mode warnings.** A tab that opens in `bypassPermissions` (by `--permission-mode bypassPermissions` or `--dangerously-skip-permissions`) or in `dontAsk` always shows (even with `notify = false`) `Claude <n> started in bypassPermissions mode: every tool runs without asking` or `Claude <n> started in dontAsk mode: every tool that would ask is denied`. The warning repeats at each `tab-restart` of that tab.
+- **`tab-restart`.** A tab opened with options keeps them (in memory only) and `tab-restart` reapplies them, together with `--resume`, without reading `--help` again. They win over what was changed inside the TUI: a model picked with `/model` or a mode switched with Shift+Tab go back to the value of the options. If `claude` exits before it is ready on a `tab-restart`, the tab stays `[exited]` with its options kept, and `[Claudinho] tab-restart: claude did not start: ...` shows.
+- **`--safe-mode`.** It is accepted: the tab opens and connects to its own server (`/ide` shows the Neovim), but `claude` turns off the statusline and the hooks, so the status is partial: no model or effort, and the mode read from the TUI footer, as with `disableAllHooks`.
+
+The other ways to open a tab (`toggle`, `open`, `focus`, `select-model` with no tabs, the `+` of the tab bar and the preset) pass no options.
 
 ## Tabs, winbar and statusline
 
@@ -290,9 +323,9 @@ The preset never overrides a mapping of yours: a key that is already mapped is l
 
 Claudinho splits its messages into three classes:
 
-- Errors (missing Claude command, a port or lock file that fails, an invalid subcommand or argument, an invalid config value) always show.
-- Replies to a command that did not do what was asked (`No Claude tabs open`, `Claude <n> is still running`, a send to an ended tab) also always show.
-- Informative notices show only with `notify = true`: a pending diff on a background tab (`Claude <n>: pending diff for <file>`), `Claude <n> exited`, removed keys, an installed claudecode.nvim and preset keys that are already mapped. With `notify = false`, the state stays visible: the `● diff` and `[exited]` marks in the tab bar and `:checkhealth claudinho`.
+- Errors (missing Claude command, a port or lock file that fails, an invalid subcommand or argument, an invalid `new` option, `claude did not start`, an invalid config value) always show.
+- Replies to a command that did not do what was asked (`No Claude tabs open`, `Claude <n> is still running`, a send to an ended tab) and the mode warnings of a tab opened with options (`bypassPermissions`, `dontAsk`) also always show.
+- Informative notices show only with `notify = true`: a pending diff on a background tab (`Claude <n>: pending diff for <file>`), `Claude <n> exited`, removed keys, an installed claudecode.nvim, preset keys that are already mapped and an unreadable `--help` for `new`. With `notify = false`, the state stays visible: the `● diff` and `[exited]` marks in the tab bar and `:checkhealth claudinho`.
 
 The texts are in English, as plugin messages.
 
@@ -345,7 +378,7 @@ vim.api.nvim_create_autocmd("User", {
 
 ## Health check
 
-`:checkhealth claudinho` checks the Neovim version, `setup()`, the `claude` CLI and the tabs: with no tabs, an informative line; per tab, the port, the number of clients and the lock file (with an error if the lock file is gone), or the exit code of an ended tab. It also shows, as warnings, an installed claudecode.nvim and every removed key your config still has (`Removed config key: <key>`), even with `notify = false`.
+`:checkhealth claudinho` checks the Neovim version, `setup()`, the `claude` CLI and the tabs: with no tabs, an informative line; per tab, the port, the number of clients and the lock file (with an error if the lock file is gone), or the exit code of an ended tab. In the CLI part, a line with the result of reading the `<terminal_cmd> --help` that `new` uses: `Options for :Claudinho new: <n> read from '<cmd> --help'` (ok) or `Could not read the options of '<cmd> --help': <reason>` (warning, with the advice that validation becomes reduced; with the program missing, only the CLI error). It also shows, as warnings, an installed claudecode.nvim and every removed key your config still has (`Removed config key: <key>`), even with `notify = false`.
 
 ## Coming from claudecode.nvim
 

@@ -311,6 +311,77 @@ describe("sessions", function()
     end)
   end)
 
+  describe("new with opening options", function()
+    it("takes the lowest number, becomes active, shows the window and keeps the options", function()
+      sessions.new()
+      local s = assert(sessions.new(nil, { open_args = { "--model", "sonnet" } }))
+
+      assert.equals(2, s.number)
+      assert.equals(s, sessions.active())
+      assert.same({ "--model", "sonnet" }, s.open_args)
+      assert.equals(2, #state.window_show)
+      assert.is_true(state.window_show[2].focus)
+    end)
+
+    it("records the tab that was active before, nil for the first one", function()
+      local first = assert(sessions.new(nil, { open_args = {} }))
+      sessions.new()
+      sessions.activate(1)
+      local third = assert(sessions.new(nil, { open_args = { "--verbose" } }))
+
+      assert.is_nil(first.previous_active)
+      assert.equals(sessions.state.tabs[1], third.previous_active)
+    end)
+
+    it("does not take the status from the options (nothing known until Claude reports)", function()
+      local s = assert(sessions.new(nil, { open_args = { "--permission-mode", "plan", "--model", "opus" } }))
+
+      assert.is_nil(s.data.model)
+      assert.is_nil(s.data.session_id)
+    end)
+
+    it("warns about bypassPermissions, always, after the window shows", function()
+      assert(sessions.new(nil, { open_args = { "--permission-mode", "bypassPermissions" } }))
+
+      assert.same({
+        { "reply", "Claude 1 started in bypassPermissions mode: every tool runs without asking" },
+      }, state.notices)
+    end)
+
+    it("warns about --dangerously-skip-permissions as bypassPermissions", function()
+      assert(sessions.new(nil, { open_args = { "--dangerously-skip-permissions" } }))
+
+      assert.same({
+        { "reply", "Claude 1 started in bypassPermissions mode: every tool runs without asking" },
+      }, state.notices)
+    end)
+
+    it("warns about dontAsk", function()
+      assert(sessions.new(nil, { open_args = { "--permission-mode=dontAsk" } }))
+
+      assert.same({
+        { "reply", "Claude 1 started in dontAsk mode: every tool that would ask is denied" },
+      }, state.notices)
+    end)
+
+    it("does not warn for plan, other options or a tab without options", function()
+      assert(sessions.new(nil, { open_args = { "--permission-mode", "plan" } }))
+      assert(sessions.new(nil, { open_args = { "--allow-dangerously-skip-permissions" } }))
+      assert(sessions.new())
+
+      assert.same({}, state.notices)
+    end)
+
+    it("gives no warning when the start fails", function()
+      state.start_error = "could not start"
+
+      local s = sessions.new(nil, { open_args = { "--permission-mode", "bypassPermissions" } })
+
+      assert.is_nil(s)
+      assert.same({ { "error", "could not start" } }, state.notices)
+    end)
+  end)
+
   describe("activate", function()
     it("switches the active tab, sends the selection again and redraws", function()
       sessions.new()
@@ -488,6 +559,39 @@ describe("sessions", function()
 
       assert.is_nil(sessions.state.by_server[server_id])
     end)
+
+    it("gives the tab to the preferred one instead of the neighbour", function()
+      sessions.new()
+      sessions.new()
+      sessions.new()
+      sessions.activate(2)
+
+      sessions.close(2, { prefer = 1 })
+
+      assert.equals(1, sessions.state.active)
+    end)
+
+    it("ignores a preferred tab that does not exist or is the one closing", function()
+      sessions.new()
+      sessions.new()
+      sessions.new()
+      sessions.activate(2)
+      sessions.close(2, { prefer = 9 })
+      assert.equals(3, sessions.state.active)
+
+      sessions.close(3, { prefer = 3 })
+      assert.equals(1, sessions.state.active)
+    end)
+
+    it("only leaves the bar when the closing tab is not the active one", function()
+      sessions.new()
+      sessions.new()
+      sessions.new()
+
+      sessions.close(1, { prefer = 2 })
+
+      assert.equals(3, sessions.state.active)
+    end)
   end)
 
   describe("restart", function()
@@ -551,6 +655,33 @@ describe("sessions", function()
       s.data.session_id = "123e4567-e89b-12d3-a456-426614174000"
 
       assert.is_true(sessions.restart(1))
+
+      assert.same({}, state.notices)
+    end)
+
+    it("shows the mode warning again for a tab with options, before the no-session reply", function()
+      local s = assert(sessions.new(nil, { open_args = { "--permission-mode", "bypassPermissions" } }))
+      state.notices = {}
+      s.state = "exited"
+      s.data.session_id = nil
+
+      assert.is_true(sessions.restart(1))
+
+      assert.same({
+        { "reply", "Claude 1 started in bypassPermissions mode: every tool runs without asking" },
+        { "reply", "Claude 1: no session to resume, started a new one" },
+      }, state.notices)
+    end)
+
+    it("shows no warning on restart for a tab without options or with a harmless mode", function()
+      local plain = assert(sessions.new())
+      local plan = assert(sessions.new(nil, { open_args = { "--permission-mode", "plan" } }))
+      plain.state, plan.state = "exited", "exited"
+      plain.data.session_id = "a"
+      plan.data.session_id = "b"
+
+      assert.is_true(sessions.restart(1))
+      assert.is_true(sessions.restart(2))
 
       assert.same({}, state.notices)
     end)
@@ -740,6 +871,127 @@ describe("sessions", function()
 
     it("on_exit ignores a session that is not a tab", function()
       sessions.on_exit(require("claudinho.session").new(8, {}))
+
+      assert.same({}, state.notices)
+    end)
+  end)
+
+  describe("on_start_failed", function()
+    local function error_notices()
+      local list = {}
+      for _, notice in ipairs(state.notices) do
+        if notice[1] == "error" then
+          list[#list + 1] = notice[2]
+        end
+      end
+      return list
+    end
+
+    it("from new removes the tab, frees the number and gives the active tab back to the previous one", function()
+      sessions.new()
+      local s = assert(sessions.new(nil, { open_args = { "--model", "x" } }))
+      local server_id = s.server.id
+
+      sessions.on_start_failed(s, { origin = "new", code = 1, tail = "error: bad model" })
+
+      assert.is_nil(sessions.state.tabs[2])
+      assert.is_nil(sessions.state.by_server[server_id])
+      assert.equals(1, sessions.state.active)
+      assert.equals(1, count("session.close.2"))
+      assert.same({ "[Claudinho] new: claude did not start: error: bad model" }, error_notices())
+      assert.equals(2, sessions.new().number)
+    end)
+
+    it("from new closes the window when it was the only tab", function()
+      local s = assert(sessions.new(nil, { open_args = { "--model", "x" } }))
+
+      sessions.on_start_failed(s, { origin = "new", code = 2, tail = "boom" })
+
+      assert.same({}, sessions.state.tabs)
+      assert.is_nil(sessions.state.active)
+      assert.equals(1, count("window.close"))
+    end)
+
+    it("from new gives the active tab to the neighbour when the previous tab is already closed", function()
+      sessions.new()
+      local s = assert(sessions.new(nil, { open_args = {} }))
+      sessions.new()
+      sessions.activate(2)
+      sessions.close(1)
+
+      sessions.on_start_failed(s, { origin = "new", code = 1, tail = "x" })
+
+      assert.equals(3, sessions.state.active)
+    end)
+
+    it(
+      "from new does not hand the active tab to a new tab that reuses the number of the closed previous one",
+      function()
+        sessions.new()
+        local s = assert(sessions.new(nil, { open_args = {} }))
+        sessions.new()
+        sessions.activate(2)
+        sessions.close(1)
+        local reused = assert(sessions.new())
+        assert.equals(1, reused.number)
+        sessions.activate(2)
+
+        sessions.on_start_failed(s, { origin = "new", code = 1, tail = "x" })
+
+        assert.is_nil(sessions.state.tabs[2])
+        assert.equals(3, sessions.state.active)
+      end
+    )
+
+    it("from new only leaves the bar when the user activated another tab meanwhile", function()
+      sessions.new()
+      local s = assert(sessions.new(nil, { open_args = {} }))
+      sessions.new()
+      sessions.activate(3)
+
+      sessions.on_start_failed(s, { origin = "new", code = 1, tail = "x" })
+
+      assert.is_nil(sessions.state.tabs[2])
+      assert.equals(3, sessions.state.active)
+    end)
+
+    it("from new puts the error after the mode warning", function()
+      local s = assert(sessions.new(nil, { open_args = { "--dangerously-skip-permissions" } }))
+
+      sessions.on_start_failed(s, { origin = "new", code = 1, tail = "x" })
+
+      assert.equals("reply", state.notices[1][1])
+      assert.same({ "error", "[Claudinho] new: claude did not start: x" }, state.notices[2])
+    end)
+
+    it("says the exit code when there is no tail", function()
+      local s = assert(sessions.new(nil, { open_args = {} }))
+
+      sessions.on_start_failed(s, { origin = "new", code = 3 })
+
+      assert.same({ "[Claudinho] new: claude did not start: exited with code 3" }, error_notices())
+    end)
+
+    it("from tab-restart keeps the tab exited with its options and the error, not the exit notice", function()
+      local s = assert(sessions.new(nil, { open_args = { "--model", "x" } }))
+      local server_id = s.server.id
+      s.state = "exited"
+      state.notices = {}
+      local before = state.window_refresh
+
+      sessions.on_start_failed(s, { origin = "tab-restart", code = 1 })
+
+      assert.equals(s, sessions.state.tabs[1])
+      assert.equals(1, sessions.state.active)
+      assert.same({ "--model", "x" }, s.open_args)
+      assert.is_nil(sessions.state.by_server[server_id])
+      assert.equals(0, count("session.close.1"))
+      assert.is_true(state.window_refresh > before)
+      assert.same({ { "error", "[Claudinho] tab-restart: claude did not start: exited with code 1" } }, state.notices)
+    end)
+
+    it("ignores a session that is not a tab", function()
+      sessions.on_start_failed(require("claudinho.session").new(8, {}), { origin = "new", code = 1 })
 
       assert.same({}, state.notices)
     end)

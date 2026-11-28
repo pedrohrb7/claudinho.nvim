@@ -18,6 +18,9 @@ describe("commands", function()
     "claudinho.logger",
     "claudinho.visual_commands",
     "claudinho.tui_keys",
+    "claudinho.claude_help",
+    "claudinho.config",
+    "claudinho.new_args",
   }
   local saved_loaded, restore_list
   local log, state, created
@@ -71,12 +74,39 @@ describe("commands", function()
       package.loaded[name] = nil
     end
     log = {}
-    state = { tabs = {}, active = nil, notices = {}, mode = "n", feedkeys = 0, selects = {} }
+    state = { tabs = {}, active = nil, notices = {}, info_opts = {}, mode = "n", feedkeys = 0, selects = {} }
+    state.config = { notify = false, terminal_cmd = nil, models = { { name = "Sonnet", value = "sonnet" } } }
+    state.help_reason = nil
+    state.help_gets, state.help_prefetches = {}, {}
+    do
+      local real_help = dofile("lua/claudinho/claude_help.lua")
+      local file = assert(io.open("tests/fixtures/claude_help/2.1.332.txt", "r"))
+      state.help = real_help.parse(file:read("*a"))
+      file:close()
+    end
+    package.loaded["claudinho.config"] = {
+      current = function()
+        return state.config
+      end,
+    }
+    package.loaded["claudinho.claude_help"] = {
+      get = function(cmd)
+        table.insert(state.help_gets, cmd)
+        if state.help_reason then
+          return nil, state.help_reason
+        end
+        return state.help
+      end,
+      prefetch = function(cmd)
+        table.insert(state.help_prefetches, cmd)
+      end,
+    }
     created = {}
 
     package.loaded["claudinho.notify"] = {
-      info = function(msg)
+      info = function(msg, opts)
         table.insert(state.notices, { "info", msg })
+        table.insert(state.info_opts, opts)
       end,
       reply = function(msg)
         table.insert(state.notices, { "reply", msg })
@@ -115,8 +145,10 @@ describe("commands", function()
         table.sort(list)
         return list
       end,
-      new = function(extra)
+      new = function(extra, opts)
         table.insert(log, "sessions.new" .. (extra or ""))
+        state.new_calls = (state.new_calls or 0) + 1
+        state.new_opts = opts
       end,
       activate = function(n)
         table.insert(log, "sessions.activate " .. n)
@@ -409,6 +441,88 @@ describe("commands", function()
       run("new")
 
       assert.are.same({ "sessions.new" }, log)
+    end)
+
+    it("starts a tab without options and without reading --help, even with only spaces after new", function()
+      run("new")
+      run("new   ")
+
+      assert.are.same({ "sessions.new", "sessions.new" }, log)
+      assert.is_nil(state.new_opts)
+      assert.are.same({}, state.help_gets)
+    end)
+
+    it("starts a tab with the options validated against --help", function()
+      state.config.terminal_cmd = "mycmd --x"
+
+      run("new --model sonnet --effort high")
+
+      assert.are.same({ "sessions.new" }, log)
+      assert.are.same({ "mycmd --x" }, state.help_gets)
+      assert.are.same({ "--model", "sonnet", "--effort", "high" }, state.new_opts.open_args)
+      assert.are.equal(state.help, state.new_opts.help)
+    end)
+
+    it("reads the words of opts.args with quotes", function()
+      run('new --append-system-prompt "be brief"')
+
+      assert.are.same({ "--append-system-prompt", "be brief" }, state.new_opts.open_args)
+    end)
+
+    it("shows a validation error with notify = false and creates no tab", function()
+      run("new --foo")
+      run("new hello")
+      run("new --resume")
+
+      assert.is_nil(state.new_calls)
+      assert.are.equal(3, #notices("error"))
+      assert.are.equal("[Claudinho] new: unknown option '--foo'", notices("error")[1])
+      assert.are.equal("[Claudinho] new: 'hello' is not an option", notices("error")[2])
+      assert.truthy(notices("error")[3]:find("--resume can't be used with new", 1, true))
+    end)
+
+    it("tells once that --help was unreadable and validates with the reduced table", function()
+      state.help = nil
+      state.help_reason = "exited with code 1"
+
+      run("new --model sonnet")
+
+      assert.are.equal(1, #notices("info"))
+      assert.are.equal(
+        "[Claudinho] Could not read the options of 'claude --help' (exited with code 1): :Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value",
+        notices("info")[1]
+      )
+      assert.is_true(state.info_opts[1].once)
+      assert.are.same({ "--model", "sonnet" }, state.new_opts.open_args)
+      assert.is_nil(state.new_opts.help)
+    end)
+
+    it("does not warn when the program is missing", function()
+      state.help = nil
+      state.help_reason = "'claude' is not executable"
+
+      run("new --model sonnet")
+
+      assert.are.same({}, notices("info"))
+      assert.are.same({ "--model", "sonnet" }, state.new_opts.open_args)
+    end)
+
+    it("keeps the other callers of sessions.new without options", function()
+      run("toggle")
+      run("open")
+      run("focus")
+
+      assert.are.equal(3, state.new_calls)
+      assert.is_nil(state.new_opts)
+    end)
+
+    it("keeps the usage error of tab-restart with extra arguments", function()
+      with_tabs(1)
+
+      run("tab-restart 1 --model x")
+
+      assert.are.same({ "[Claudinho] Usage: :Claudinho tab-restart <n>" }, notices("error"))
+      assert.are.same({}, log)
     end)
   end)
 
@@ -773,6 +887,53 @@ describe("commands", function()
   end)
 
   describe("complete", function()
+    it("prefetches the --help on completion", function()
+      state.config.terminal_cmd = "mycmd"
+
+      commands.complete("", "Claudinho ", 10)
+
+      assert.are.same({ "mycmd" }, state.help_prefetches)
+    end)
+
+    it("delegates the options of new to new_args.complete", function()
+      local new_args = require("claudinho.new_args")
+      local calls = {}
+      stub(new_args, "complete", function(lead, previous, help, models)
+        table.insert(calls, { lead, previous, help, models })
+        return { "x" }
+      end)
+
+      assert.are.same({ "x" }, commands.complete("--ef", "Claudinho new --model sonnet --ef", 33))
+      assert.are.same("--ef", calls[1][1])
+      assert.are.same({ "--model", "sonnet" }, calls[1][2])
+      assert.are.equal(state.help, calls[1][3])
+      assert.are.equal(state.config.models, calls[1][4])
+
+      commands.complete("", "Claudinho new --model ", 22)
+      assert.are.same({ "--model" }, calls[2][2])
+      commands.complete("", "Claudinho new ", 14)
+      assert.are.same({}, calls[3][2])
+    end)
+
+    it("lists the options and the values of new from the --help", function()
+      assert.are.same(
+        { "--model", "--max-budget-usd", "--mcp-config" },
+        commands.complete("--m", "Claudinho new --m", 17)
+      )
+      assert.are.same({ "sonnet" }, commands.complete("", "Claudinho new --model ", 22))
+      assert.are.same(
+        { "--effort=medium", "--effort=max" },
+        commands.complete("--effort=m", "Claudinho new --effort=m", 24)
+      )
+    end)
+
+    it("completes new with the reduced table when --help is unreadable", function()
+      state.help = nil
+      state.help_reason = "exited with code 1"
+
+      assert.are.same({ "--model", "--effort", "--permission-mode" }, commands.complete("", "Claudinho new ", 14))
+    end)
+
     it("lists every subcommand for an empty first word", function()
       assert.are.same(commands.SUBCOMMANDS, commands.complete("", "Claudinho ", 10))
     end)

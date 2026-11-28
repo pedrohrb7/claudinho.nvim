@@ -1,7 +1,11 @@
 -- Stand-in for the Claude Code TUI in the integration specs of the interactive status line. It is run by Neovim
 -- (`nvim --clean -l tests/bin/claude_tui.lua`) as the `terminal_cmd` of a tab, puts its TTY in raw mode, draws a screen
 -- taken from `tests/fixtures/tui/` (the real screens measured in Claude Code), records every byte it receives and
--- changes screen according to a script. Extra arguments (`--settings <file>`, `--model x`) are ignored.
+-- changes screen according to a script. Extra arguments (`--settings <file>`, `--model x`) are ignored, but recorded.
+--
+-- Any `--help` argument makes it print the measured `claude --help` of Claude Code 2.1.332
+-- (`tests/fixtures/claude_help/2.1.332.txt`, or the file named by CLAUDINHO_TUI_HELP) and exit 0, as the plugin reads
+-- the options of `:Claudinho new` through the command of the tab.
 --
 -- Environment (all optional):
 --   CLAUDINHO_TUI_DIR     Folder of the stub's files; a stub finds its own by the tab port (CLAUDINHO_PORT, set by
@@ -11,11 +15,20 @@
 --                         asked for again.
 --   CLAUDINHO_TUI_SCRIPT  Path of a JSON file that replaces the built-in script (`SCRIPT` below).
 --   CLAUDINHO_TUI_SCREEN  The screen drawn at start; `blank` draws nothing (the footer "arrives later").
+--   CLAUDINHO_TUI_HELP    Path of a file printed for `--help` instead of the 2.1.332 fixture.
+--   CLAUDINHO_TUI_EXIT    An exit code: the stub prints CLAUDINHO_TUI_EXIT_TEXT (if set) and exits with it at start,
+--                         before it draws anything or reads the input, like a `claude` that refuses its arguments.
+--   CLAUDINHO_TUI_EXIT_TEXT  The text printed by CLAUDINHO_TUI_EXIT, followed by a line feed (the terminal makes it
+--                         CR LF, as it does for the real `claude`).
+--
+-- With CLAUDINHO_TUI_DIR, `<dir>/<port>.argv` gets the stub's own arguments (the ones after the script), each ended by
+-- a NUL byte, written before anything else happens (also when the stub exits at start).
 --
 -- A script is `{ "screen": <name>, "on": { <bytes>: <target> } }`. `<bytes>` are the last bytes received; `<target>` is
 -- a screen name, `"back"` (the screen before the last change) or `{ "cycle": [<name>, ...] }` (the screen after the
 -- current one in the list, or the first when the current one is not in it). A screen name is a path under
--- `tests/fixtures/tui/` without `.txt`; a bare name is looked up in `2.1.328/`, `2.1.329/` then `2.1.330/`.
+-- `tests/fixtures/tui/` without `.txt`; a bare name is looked up in `2.1.328/`, `2.1.329/` then `2.1.330/`. A `<target>`
+-- can also be `{ "exit": <code> }`: the stub ends with that exit code, the terminal restored.
 --
 -- The script matches the end of the bytes received, so `/effort\r` also matches `\5\21/effort\r` (the plugin clears a
 -- one-row prompt with Ctrl-E, Ctrl-U in the same send). The stub does not edit the prompt it draws.
@@ -51,11 +64,6 @@ local SCRIPT = {
 local here = debug.getinfo(1, "S").source:sub(2)
 local fixtures = vim.fn.fnamemodify(here, ":p:h:h") .. "/fixtures/tui/"
 
-if arg and arg[1] == "--version" then
-  io.stdout:write("claude-stub-tui (claudinho.nvim tests)\n")
-  os.exit(0)
-end
-
 ---@param path string
 ---@return string|nil text
 local function read_file(path)
@@ -66,6 +74,25 @@ local function read_file(path)
   local text = file:read("*a")
   file:close()
   return text
+end
+
+local args = arg or {}
+
+if args[1] == "--version" then
+  io.stdout:write("claude-stub-tui (claudinho.nvim tests)\n")
+  os.exit(0)
+end
+
+for _, word in ipairs(args) do
+  if word == "--help" then
+    local help_path = os.getenv("CLAUDINHO_TUI_HELP")
+    if not help_path or help_path == "" then
+      help_path = vim.fn.fnamemodify(fixtures, ":h:h") .. "/claude_help/2.1.332.txt"
+    end
+    io.stdout:write(assert(read_file(help_path), "cannot read " .. help_path))
+    io.stdout:flush()
+    os.exit(0)
+  end
 end
 
 ---The lines of a screen, as the fixture holds them.
@@ -98,12 +125,34 @@ end
 local port = os.getenv("CLAUDINHO_PORT") or "0"
 local dir = os.getenv("CLAUDINHO_TUI_DIR")
 local log_path = dir and (dir .. "/" .. port .. ".log") or nil
+local argv_path = dir and (dir .. "/" .. port .. ".argv") or nil
 local control_path = dir and (dir .. "/" .. port .. ".screen") or nil
+
+if argv_path then
+  local file = io.open(argv_path, "wb")
+  if file then
+    for _, word in ipairs(args) do
+      file:write(word, "\0")
+    end
+    file:close()
+  end
+end
+
+local startup_exit = tonumber(os.getenv("CLAUDINHO_TUI_EXIT") or "")
+if startup_exit then
+  local text = os.getenv("CLAUDINHO_TUI_EXIT_TEXT") or ""
+  if text ~= "" then
+    io.stdout:write(text, "\n")
+    io.stdout:flush()
+  end
+  os.exit(startup_exit)
+end
 
 local tty = uv.new_tty(0, true)
 local timer = uv.new_timer()
 local restored = false
 local done = false
+local exit_code = 0
 
 ---Put the terminal back the way it was found. Safe to call more than once.
 local function restore()
@@ -168,7 +217,7 @@ local function log(bytes)
   end
 end
 
----@param target string|{ cycle: string[] }
+---@param target string|{ cycle: string[] }|{ exit: integer }
 local function follow(target)
   if target == "back" then
     if previous then
@@ -177,6 +226,9 @@ local function follow(target)
       current = back
       draw(back)
     end
+  elseif type(target) == "table" and target.exit then
+    exit_code = target.exit
+    done = true
   elseif type(target) == "table" and target.cycle then
     local index = 0
     for i, name in ipairs(target.cycle) do
@@ -263,4 +315,4 @@ if not ok then
   io.stderr:write(tostring(problem) .. "\n")
   os.exit(1)
 end
-os.exit(0)
+os.exit(exit_code)

@@ -12,6 +12,8 @@ describe("health", function()
   local lock_readable
   local lock_stat
   local real_fs_stat
+  local help_status
+  local help_gets
 
   local function record(level)
     return function(msg)
@@ -102,6 +104,16 @@ describe("health", function()
       end,
     }
     package.loaded["claudinho.lockfile"] = { lock_dir = "/tmp/claude/ide" }
+    help_status = { state = "ok", count = 66 }
+    help_gets = {}
+    package.loaded["claudinho.claude_help"] = {
+      get = function(cmd)
+        help_gets[#help_gets + 1] = cmd
+      end,
+      status = function()
+        return help_status
+      end,
+    }
 
     package.loaded["claudinho.health"] = nil
     health = require("claudinho.health")
@@ -112,7 +124,44 @@ describe("health", function()
     package.loaded["claudinho"] = nil
     package.loaded["claudinho.sessions"] = nil
     package.loaded["claudinho.lockfile"] = nil
+    package.loaded["claudinho.claude_help"] = nil
     package.loaded["claudinho.health"] = nil
+  end)
+
+  it("reports the options read from the --help of the default command", function()
+    health.check()
+
+    expect(has_report("ok", "^Options for :Claudinho new: 66 read from 'claude %-%-help'$")).to_be_true()
+    expect(help_gets[1]).to_be("claude")
+  end)
+
+  it("names the configured terminal_cmd in the --help line", function()
+    fake_state.config.terminal_cmd = "claude --foo"
+
+    health.check()
+
+    expect(has_report("ok", "read from 'claude %-%-foo %-%-help'")).to_be_true()
+    expect(help_gets[1]).to_be("claude --foo")
+  end)
+
+  it("warns with the reason when the --help could not be read", function()
+    help_status = { state = "failed", reason = "exited with code 1" }
+
+    health.check()
+
+    expect(has_report("warn", "^Could not read the options of 'claude %-%-help': exited with code 1$")).to_be_true()
+    expect(has_report("ok", "Options for")).to_be_false()
+  end)
+
+  it("shows no --help line when the program is missing", function()
+    executables.claude = false
+
+    health.check()
+
+    expect(has_report("error", "Claude CLI not found")).to_be_true()
+    expect(#help_gets).to_be(0)
+    expect(has_report("ok", "Options for")).to_be_false()
+    expect(has_report("warn", "Could not read")).to_be_false()
   end)
 
   it("reports all-ok for a healthy setup", function()

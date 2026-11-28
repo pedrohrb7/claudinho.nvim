@@ -19,7 +19,7 @@ One folder per feature or technical change, named `<slug>/` (kebab-case, no date
 | Feature                                        | Plan        | Spec        | Updated    |
 | ---------------------------------------------- | ----------- | ----------- | ---------- |
 | [perfis-de-aba](perfis-de-aba/plan.md)         | Draft       | -           | 2026-11-19 |
-| [aba-com-opcoes](aba-com-opcoes/plan.md)       | Approved    | Draft       | 2026-11-27 |
+| [aba-com-opcoes](aba-com-opcoes/plan.md)       | Approved    | In progress | 2026-11-27 |
 | [status-interativo](status-interativo/plan.md) | Implemented | Implemented | 2026-11-22 |
-| [base-ui](base-ui/plan.md)                     | Implemented | Implemented | 2026-11-18 |
+| [base-ui](base-ui/plan.md)                     | Implemented | Implemented | 2026-11-27 |
 | [fork-limpo](fork-limpo/plan.md)               | Implemented | Implemented | 2026-11-15 |

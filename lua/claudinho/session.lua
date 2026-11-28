@@ -21,6 +21,12 @@ M.REREAD_MS = { 150, 400, 1000 }
 ---How long `close` waits for the write queues of the clients to empty, so a rejection reaches them.
 M.DRAIN_MS = 200
 
+---How many bytes of the output of a start the watch keeps, the oldest dropped (spec section 3.2).
+M.WATCH_BYTES = 8192
+
+---The longest `tail` of a failed start, in characters.
+local TAIL_MAX = 300
+
 ---@param session ClaudinhoSession
 ---@return string
 local function label(session)
@@ -36,7 +42,7 @@ local function start_error(session, reason)
 end
 
 ---Tell `claudinho.sessions` about a change. The module comes with the tab registry: without it nothing happens.
----@param method "on_change"|"on_exit"|"on_connect"
+---@param method "on_change"|"on_exit"|"on_connect"|"on_start_failed"
 ---@param session ClaudinhoSession
 ---@param ... any Further arguments for the method
 local function report(method, session, ...)
@@ -111,15 +117,171 @@ local function build_env(port, token, config, chain_cmd)
   return env
 end
 
+---Milliseconds on a monotonic clock, for the debug log only.
+---@return integer
+local function now_ms()
+  local uv = vim.uv or vim.loop
+  if uv and uv.now then
+    return uv.now()
+  end
+  return os.time() * 1000
+end
+
+---End the watch of the current start: the process gave a sign that it got past its opening dialogs. Only the watch of
+---the start that is running ends here, and only once.
+---@param session ClaudinhoSession
+---@param signal "post"|"screen"|"connect"
+local function watch_ready(session, signal)
+  local watch = session.watch
+  if not watch then
+    return
+  end
+  session.watch = nil
+  logger.debug("new", label(session) .. " ready (" .. signal .. ") after " .. (now_ms() - watch.started_at) .. " ms")
+end
+
+---Keep a chunk of the output of the process, `M.WATCH_BYTES` at most (the oldest bytes go first).
+---@param watch ClaudinhoStartWatch
+---@param data string[]
+local function watch_store(watch, data)
+  local chunk = table.concat(data, "\n")
+  if chunk == "" then
+    return
+  end
+  watch.output[#watch.output + 1] = chunk
+  watch.bytes = watch.bytes + #chunk
+  if watch.bytes > M.WATCH_BYTES then
+    local all = table.concat(watch.output):sub(-M.WATCH_BYTES)
+    watch.output = { all }
+    watch.bytes = #all
+  end
+end
+
+---Remove the escape sequences and the control characters of a raw terminal text, and split it in lines. A `\r\n`
+---is a line end, and a lone `\r` starts the line again when a printable byte follows (a trailing `\r`, or one before an
+---escape sequence or another control byte, keeps the line).
+---@param text string
+---@return string[]
+local function plain_lines(text)
+  local lines, current = {}, {}
+  local pending_cr = false
+  local i, n = 1, #text
+  while i <= n do
+    local byte = text:sub(i, i)
+    if byte == "\27" then
+      local nxt = text:sub(i + 1, i + 1)
+      if nxt == "[" then
+        local _, e = text:find("^[0-?]*[ -/]*[@-~]", i + 2)
+        i = (e or i + 1) + 1
+      elseif nxt == "]" then
+        local bel, st = text:find("\7", i + 2, true), text:find("\27\\", i + 2, true)
+        if bel and (not st or bel < st) then
+          i = bel + 1
+        elseif st then
+          i = st + 2
+        else
+          i = n + 1
+        end
+      elseif nxt == "P" or nxt == "_" or nxt == "^" or nxt == "X" then
+        local st = text:find("\27\\", i + 2, true)
+        i = st and st + 2 or n + 1
+      else
+        local _, e = text:find("^[ -/]*[0-~]", i + 1)
+        i = (e or i) + 1
+      end
+    elseif byte == "\n" then
+      lines[#lines + 1] = table.concat(current)
+      current = {}
+      pending_cr = false
+      i = i + 1
+    elseif byte == "\r" then
+      pending_cr = true
+      i = i + 1
+    elseif byte:byte() < 32 or byte:byte() == 127 then
+      i = i + 1
+    else
+      if pending_cr then
+        current = {}
+        pending_cr = false
+      end
+      current[#current + 1] = byte
+      i = i + 1
+    end
+  end
+  if #current > 0 then
+    lines[#lines + 1] = table.concat(current)
+  end
+  return lines
+end
+
+---The text Claude wrote last, without the TUI: what comes after the last cursor-moving or erasing sequence, without
+---escape sequences, as the last 3 non-empty lines joined by a space (spec section 3.2).
+---@param raw string|nil
+---@return string|nil
+function M.output_tail(raw)
+  if type(raw) ~= "string" or raw == "" then
+    return nil
+  end
+  local from = 1
+  local pos = 1
+  while true do
+    local _, e = raw:find("\27%[[%d;?]*[ABCDEFGHJKSTdf]", pos)
+    if not e then
+      break
+    end
+    from = e + 1
+    pos = e + 1
+  end
+  local kept = {}
+  for _, line in ipairs(plain_lines(raw:sub(from))) do
+    line = line:gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" then
+      kept[#kept + 1] = line
+    end
+  end
+  if #kept == 0 then
+    return nil
+  end
+  local first = math.max(1, #kept - 2)
+  local text = table.concat(kept, " ", first, #kept)
+  -- Characters, not bytes: count the lead bytes, and cut at one so no multibyte sequence is split.
+  local chars = 0
+  for _ in text:gmatch("[^\128-\191]") do
+    chars = chars + 1
+  end
+  if chars > TAIL_MAX then
+    local seen, at = 0, #text
+    while at > 0 do
+      local b = text:byte(at)
+      if b < 128 or b >= 192 then
+        seen = seen + 1
+        if seen == TAIL_MAX then
+          break
+        end
+      end
+      at = at - 1
+    end
+    text = "..." .. text:sub(at)
+  end
+  return text
+end
+
 ---A new session, not started. Its folder is the current folder of the window, fixed from now on (rules 4 and 8).
 ---@param number integer
 ---@param config table The plugin configuration
----@param opts { format_path: (fun(file_path: string): string, boolean)|nil }|nil
+---@param opts { format_path: (fun(file_path: string): string, boolean)|nil, open_args: string[]|nil, help: ClaudinhoCliHelp|nil }|nil
 ---@return ClaudinhoSession
 function M.new(number, config, opts)
   local base_cmd = config.terminal_cmd
   if type(base_cmd) ~= "string" or base_cmd == "" then
     base_cmd = "claude"
+  end
+  local open_args = opts and opts.open_args or nil
+  local base_argv
+  if open_args ~= nil then
+    -- Once: the options the tab sets leave the configured command (rule 5).
+    base_argv =
+      require("claudinho.new_args").strip(require("claudinho.utils").parse_command(base_cmd), open_args, opts.help)
   end
   return {
     number = number,
@@ -131,6 +293,8 @@ function M.new(number, config, opts)
     closing = false,
     config = config,
     format_path = opts and opts.format_path or nil,
+    open_args = open_args,
+    base_argv = base_argv,
   }
 end
 
@@ -280,6 +444,18 @@ local function handle_exit(session, job, code)
   -- close with the client (the server's own cleanup), and `stop` closes what that left.
   session.pending_diffs = {}
   release(session)
+  local watch = session.watch
+  if watch then
+    -- Gone before any sign of being ready: the start failed (rule 18).
+    session.watch = nil
+    logger.debug("new", label(session) .. " exited before ready with code " .. tostring(code))
+    report("on_start_failed", session, {
+      origin = watch.origin,
+      code = code,
+      tail = M.output_tail(table.concat(watch.output)),
+    })
+    return
+  end
   report("on_exit", session)
 end
 
@@ -321,14 +497,15 @@ end
 ---failure everything that was made is undone, in the inverse order, and the session is as before.
 ---@param session ClaudinhoSession
 ---@param extra_args string|string[]|nil Arguments for the command: a shell-escaped string (split into words), or a list of words that reach the command as they are
+---@param opts { origin: "new"|"tab-restart"|nil }|nil `origin` tells `on_start_failed` which start failed (default `new`)
 ---@return boolean ok
 ---@return string|nil error
-function M.start(session, extra_args)
+function M.start(session, extra_args, opts)
   local lockfile = require("claudinho.lockfile")
   local utils = require("claudinho.utils")
   local config = session.config
 
-  local argv = utils.parse_command(session.base_cmd)
+  local argv = session.base_argv or utils.parse_command(session.base_cmd)
   if #argv == 0 or vim.fn.executable(argv[1]) ~= 1 then
     return false, start_error(session, "'" .. tostring(argv[1] or session.base_cmd) .. "' is not executable")
   end
@@ -353,6 +530,7 @@ function M.start(session, extra_args)
       pcall(made.server.stop, made.server)
     end
     session.token = nil
+    session.watch = nil
     return false, reason
   end
 
@@ -368,6 +546,7 @@ function M.start(session, extra_args)
         if session.closing then
           return
         end
+        watch_ready(session, "connect")
         -- The selection and the queued @-mentions are independent notifications to Claude: each waits
         -- connection_wait_delay on its own, and the order between them is not guaranteed.
         report("on_connect", session, client)
@@ -379,6 +558,7 @@ function M.start(session, extra_args)
     on_post = function(kind, body)
       -- The route answers inside the libuv callback; the state changes on the main loop.
       vim.schedule(function()
+        watch_ready(session, "post")
         apply_post(session, kind, body)
       end)
     end,
@@ -434,6 +614,14 @@ function M.start(session, extra_args)
     end
   end
 
+  if session.open_args then
+    for _, word in ipairs(session.open_args) do
+      table.insert(cmd, word)
+    end
+    -- Debug log only: the argv can carry user text, and nothing here goes to disk (spec section 9).
+    logger.debug("new", label(session) .. " argv:", vim.inspect(cmd))
+  end
+
   local buf = vim.api.nvim_create_buf(false, false)
   made.buf = buf
   vim.bo[buf].bufhidden = "hide"
@@ -450,6 +638,45 @@ function M.start(session, extra_args)
       end)
     end,
   }
+  if session.open_args ~= nil then
+    -- Only a start with opening options is watched: one that has no `open_args` is the start of today (rule 19).
+    local watch = {
+      origin = opts and opts.origin or "new",
+      output = {},
+      bytes = 0,
+      started_at = now_ms(),
+    }
+    session.watch = watch
+    job_opts.on_stdout = function(_, data)
+      if session.watch == watch then
+        watch_store(watch, data)
+      end
+    end
+    local reading = false
+    pcall(vim.api.nvim_buf_attach, buf, false, {
+      on_lines = function()
+        if session.watch ~= watch then
+          return true
+        end
+        if reading then
+          return nil
+        end
+        reading = true
+        vim.schedule(function()
+          reading = false
+          if session.watch ~= watch then
+            return
+          end
+          local ok, screen = pcall(function()
+            return require("claudinho.sources.tui_screen").read(buf)
+          end)
+          if ok and type(screen) == "table" and screen.prompt ~= nil then
+            watch_ready(session, "screen")
+          end
+        end)
+      end,
+    })
+  end
   -- pcall runs inside the callback, because nvim_buf_call wraps a raised error with a traceback.
   local call_ok, call_err = pcall(vim.api.nvim_buf_call, buf, function()
     local job_ok, result = pcall(vim.fn.jobstart, cmd, job_opts)
@@ -510,7 +737,7 @@ function M.restart(session)
   local session_id = session.data.session_id
   -- One argv word: `--resume` takes an optional value, so a separate word could be read as a flag.
   local extra = session_id and { "--resume=" .. session_id } or nil
-  local ok, err = M.start(session, extra)
+  local ok, err = M.start(session, extra, { origin = "tab-restart" })
   if not ok then
     return false, err
   end
@@ -537,6 +764,7 @@ function M.close(session, reason, opts)
     return
   end
   session.closing = true
+  session.watch = nil
   reason = reason or "session closed"
 
   -- The diffs that wait for the tab to become active answer "reject" now (rule 34).

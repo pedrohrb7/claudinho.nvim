@@ -221,11 +221,16 @@ end
 ---Start a new tab with the lowest free number, in the current folder of the window. On success it becomes the active
 ---tab and the window shows it. On failure nothing is left and the error is shown.
 ---@param extra_args string|nil Arguments for the command, with a leading space, already shell-escaped
+---@param opts { open_args: string[]|nil, help: ClaudinhoCliHelp|nil }|nil The opening options of the tab (already validated)
 ---@return ClaudinhoSession|nil session
 ---@return string|nil error
-function M.new(extra_args)
+function M.new(extra_args, opts)
   local n = free_number()
-  local s = require("claudinho.session").new(n, require("claudinho.config").current(), { format_path = format_path })
+  local s = require("claudinho.session").new(n, require("claudinho.config").current(), {
+    format_path = format_path,
+    open_args = opts and opts.open_args or nil,
+    help = opts and opts.help or nil,
+  })
   local ok, err = require("claudinho.session").start(s, extra_args)
   if not ok then
     err = err or ("Could not start " .. label(n))
@@ -234,10 +239,17 @@ function M.new(extra_args)
   end
   M.state.tabs[n] = s
   register_server(s)
+  s.previous_active = M.state.tabs[M.state.active]
   set_active(n)
   local win = window()
   if win and type(win.show) == "function" then
     win.show({ focus = true })
+  end
+  if s.open_args then
+    local warning = require("claudinho.new_args").mode_warning(n, s.open_args)
+    if warning then
+      notify.reply(warning)
+    end
   end
   return s
 end
@@ -288,7 +300,8 @@ end
 ---Close tab `n`: its diffs, process, server and files end, and the bar loses it. The tab with the next higher number
 ---becomes active, else the next lower one; with none left the window closes.
 ---@param n integer
----@param opts { buf_gone: boolean }|nil `buf_gone`: the buffer is already being deleted (BufDelete, BufWipeout)
+---@param opts { buf_gone: boolean, prefer: integer|nil }|nil `buf_gone`: the buffer is already being deleted
+---(BufDelete, BufWipeout); `prefer`: the tab that takes over when it exists and is not `n`, instead of the neighbour
 ---@return boolean ok
 ---@return string|nil error
 function M.close(n, opts)
@@ -311,6 +324,10 @@ function M.close(n, opts)
     end
   end
   local next_active = after or before
+  local prefer = opts and opts.prefer
+  if type(prefer) == "number" and prefer ~= n and M.state.tabs[prefer] then
+    next_active = prefer
+  end
 
   -- The window stops showing the buffer that is about to go, and shows the neighbour's.
   local win = window()
@@ -396,6 +413,12 @@ function M.restart(n)
   end
   register_server(s)
   redraw()
+  if s.open_args then
+    local warning = require("claudinho.new_args").mode_warning(n, s.open_args)
+    if warning then
+      notify.reply(warning)
+    end
+  end
   if not had_session then
     notify.reply(label(n) .. ": no session to resume, started a new one")
   end
@@ -547,6 +570,35 @@ function M.on_exit(s)
   end
   notify.info(label(s.number) .. " exited")
   redraw()
+end
+
+---The process of a tab ended before Claude was ready (`session.lua` reports it, from either origin).
+---@param s ClaudinhoSession
+---@param failure { origin: "new"|"tab-restart", code: integer|nil, tail: string|nil }
+function M.on_start_failed(s, failure)
+  if not owns(s) then
+    return
+  end
+  local detail = failure.tail
+  if type(detail) ~= "string" or detail == "" then
+    detail = ("exited with code %s"):format(tostring(failure.code))
+  end
+  local message = ("[Claudinho] %s: claude did not start: %s"):format(failure.origin, detail)
+  if failure.origin == "new" then
+    -- The tab goes away whole: the number is free and the tab that was active before comes back (rule 18).
+    -- The session, not its number: a number freed meanwhile may belong to another tab now (the neighbour then).
+    local previous = s.previous_active
+    M.close(s.number, { prefer = owns(previous) and previous.number or nil })
+  else
+    -- A restart: the tab stays `[exited]`, with its options and the buffer with the output (rule 34).
+    for id, number in pairs(M.state.by_server) do
+      if number == s.number then
+        M.state.by_server[id] = nil
+      end
+    end
+    redraw()
+  end
+  notify.error(message)
 end
 
 ---What the selection tracking sends through: only the server of the active tab, when it runs. Anything else gets

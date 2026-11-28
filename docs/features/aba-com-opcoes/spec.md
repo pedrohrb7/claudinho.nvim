@@ -1,9 +1,10 @@
 # Aba com opções: `:Claudinho new` com as opções do `claude` - spec técnica
 
 - **Date:** 2026-11-27
-- **Status:** Draft
+- **Status:** In progress
 - **Plan:** [plan.md](plan.md)
 - **Implementation log:** [log.md](log.md)
+- **Addendum 2026-11-27:** decisões do usuário durante a implementação: na validação reduzida, o valor de `--permission-mode` não é conferido (só o valor ausente) e uma palavra de um traço com nome de mais de 2 caracteres é recusada como desconhecida; `strip` tira de uma opção `list` na forma `=` também as palavras seguintes; o texto do aviso de `--help` ilegível e do conselho do `:checkhealth` passa a dizer "that ... have a value"; `previous_active` guarda a sessão, não o número. Muda as seções 2.2, 3.1, 4, 7 e 8 e o Testing; nenhuma task reabre. Ver [Addendum](#addendum-2026-11-27-decisões-da-implementação).
 
 ## Summary
 
@@ -465,7 +466,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** nenhum arquivo do repo (os números vão para `log.md`, escrito pelo `/implement`)
 - **Depends on:** -
 - **Done when:** o `log.md` registra, sobre o `HEAD` e com `BUSTED_SEED=12345 CI=true`: totais do `unit` (sucessos, falhas, erros, pendentes) e o tempo; warnings do `check`; cobertura total e por arquivo de `lua/claudinho/`; totais do `integration` no 0.12.3; `claude --version`
-- **Status:** pending
+- **Status:** done
 
 ### Task 2 - Leitura e interpretação do `claude --help`
 
@@ -473,7 +474,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/claude_help.lua`, `lua/claudinho/types.lua`, `tests/unit/claude_help_spec.lua`, `tests/fixtures/claude_help/*.txt`, `tests/bin/claude`, `tests/unit/claude_stub_spec.lua`
 - **Depends on:** Task 1
 - **Done when:** `tests/fixtures/claude_help/2.1.332.txt` é a saída real de `claude --help` do 2.1.332 com o travessão trocado por `-` (e a da versão instalada, se outra, registrada no log); `not_claude.txt` existe; `parse`, `get`, `prefetch` e `status` seguem as seções 2.1 e 2.3; o `tests/bin/claude` responde `--help` com a fixture; `claude_help_spec` e `claude_stub_spec` passam; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 3 - Validação, deduplicação, remoção e completion das opções
 
@@ -481,7 +482,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/new_args.lua`, `tests/unit/new_args_spec.lua`
 - **Depends on:** Task 2
 - **Done when:** `validate`, `strip`, `start_mode`, `mode_warning` e `complete` seguem as seções 2.2, 3.1, 4 e 6, com `RESERVED` da seção 2.2, inclusive `--bare`; cada mensagem é o texto da seção 8; `new_args_spec` passa; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 4 - Sessão: argv com opções de abertura e vigia da partida
 
@@ -489,7 +490,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/session.lua`, `lua/claudinho/types.lua`, `tests/unit/session_spec.lua`
 - **Depends on:** Task 3
 - **Done when:** a seção 3 está aplicada: argv da seção 3.1 em `start` e `restart`, vigia só com `open_args`, os três sinais de pronto, `on_start_failed` no lugar de `on_exit` antes de pronto, `output_tail` com os finais crus medidos da seção 11 (M9, M11, M12) como literais em `session_spec`; uma sessão sem `open_args` tem o argv e o `job_opts` de hoje; `session_spec` passa; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 5 - Registro: aba com opções, avisos e desfazer
 
@@ -497,7 +498,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/sessions.lua`, `tests/unit/sessions_spec.lua`
 - **Depends on:** Task 4
 - **Done when:** a seção 4 está aplicada: `new(extra, opts)`, `previous_active`, avisos no `new` e no `restart` por `notify.reply`, `on_start_failed` das duas origens, `close(n, { prefer })`; `sessions_spec` passa; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 6 - Subcomando `new` com opções e completion
 
@@ -505,7 +506,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/commands.lua`, `tests/unit/commands_spec.lua`
 - **Depends on:** Task 5
 - **Done when:** as seções 5 e 6 estão aplicadas; `new` sem opções chama `sessions.new()` sem ler o `--help`; erros com `notify = false` aparecem; o aviso de `--help` ilegível aparece uma vez; a completion lista o que a seção 6 diz; `commands_spec` passa; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 7 - `:checkhealth` com a leitura do `--help`
 
@@ -513,7 +514,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `lua/claudinho/health.lua`, `tests/unit/health_spec.lua`
 - **Depends on:** Task 2
 - **Done when:** a seção 7 está aplicada; `health_spec` passa; `check`, `unit` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 8 - Stub de TUI e critérios de integração
 
@@ -521,7 +522,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `tests/bin/claude_tui.lua`, `tests/helpers/tui_stub.lua`, `tests/integration/new_options_spec.lua`
 - **Depends on:** Task 6
 - **Done when:** o stub de TUI, com qualquer argumento `--help`, imprime `tests/fixtures/claude_help/2.1.332.txt` (ou o arquivo de `CLAUDINHO_TUI_HELP`) e sai 0; grava o próprio argv em `<dir>/<port>.argv`; com `CLAUDINHO_TUI_EXIT=<código>` e `CLAUDINHO_TUI_EXIT_TEXT=<texto>` imprime o texto e sai na partida, antes de desenhar; o script aceita o alvo `{ "exit": <código> }`; o comentário de cabeçalho (em inglês) descreve as variáveis novas; `tui_stub.lua` lê o argv gravado; `new_options_spec` cobre os casos da seção Testing; `integration` verde no 0.12.3; `check` e `format` verdes
-- **Status:** pending
+- **Status:** done
 
 ### Task 9 - README.md e README.en.md
 
@@ -529,7 +530,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `README.md`, `README.en.md`
 - **Depends on:** Task 8
 - **Done when:** nas duas línguas, com as mesmas seções: `new [opções]` na tabela de comandos com o exemplo `:Claudinho new --model sonnet --effort medium --permission-mode plan`; as formas aceitas (espaço, `=`, aspas, nome curto só sozinho, valor com `-` só com `=`); a completion (os três primeiros, os valores de `models`, esforço e modo); a lista de reservadas com o motivo; o que acontece com uma opção que só o `claude` recusa ao iniciar (a aba some com a mensagem dele, exemplo `--autocompact 5`); os avisos de `bypassPermissions` e `dontAsk`, sempre visíveis; o `tab-restart` que reaplica as opções e vence trocas feitas na TUI; a opção do `new` que vence a mesma do `terminal_cmd` só naquela aba; a validação reduzida e o `:checkhealth`; `--safe-mode` com o status parcial (conecta, mas sem statusline nem hooks); `--bare` entre as reservadas, com o motivo (o `claude` não conecta ao Neovim nesse modo); sem travessão; `format` verde
-- **Status:** pending
+- **Status:** done
 
 ### Task 10 - CHANGELOG, ARCHITECTURE, CLAUDE.md e adendo da base-ui
 
@@ -537,7 +538,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `CHANGELOG.md`, `ARCHITECTURE.md`, `CLAUDE.md`, `docs/features/base-ui/plan.md`
 - **Depends on:** Task 8
 - **Done when:** `## [Unreleased]` tem, em inglês, Added (`:Claudinho new` com opções, completion, avisos de modo, aba que não inicia é desfeita, linha do `:checkhealth`) e Changed (`tab-restart` reaplica as opções de abertura); `ARCHITECTURE.md` cita `claude_help.lua` e `new_args.lua` e a vigia da partida; `CLAUDE.md` lista os dois módulos novos e `tests/fixtures/claude_help/` em `## Structure`, sem mudar `## Test suites` nem `## Workflow`; o plano da base-ui ganha a linha de cabeçalho e o adendo datado que aponta as regras 4, 41, 64 e 68 mudadas por esta feature, como o adendo de 2026-11-18; sem travessão; `format` verde
-- **Status:** pending
+- **Status:** done
 
 ### Task 11 - Verificação final e medição
 
@@ -598,3 +599,59 @@ Nenhuma em aberto. Decidida pelo usuário em 2026-11-27:
 | #   | Pergunta                                                                                                | Decisão                                                                                                                                             | Onde está nesta spec                                                         |
 | --- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | 1   | `--bare` não conecta ao servidor da aba no 2.1.332 (M13): reservar ou aceitar e documentar a limitação? | Reservar (regra 6), motivo `Claude does not connect to Neovim in bare mode`. O adendo do plano (regra 6 e caso de borda de `--bare`) é do `planner` | M13, seção 2.2 (`RESERVED`), seção 8, Testing, Tasks 3 e 9, roteiro passo 11 |
+
+## Addendum 2026-11-27: decisões da implementação
+
+Origem: decisões do usuário em 2026-11-27, durante a implementação ([log](log.md)) e na revisão de código e de segurança das Tasks 3 a 7. A spec estava In progress: o texto aprovado acima não foi reescrito; onde ele e este adendo divergem, vale este adendo. Nenhuma regra do plano muda: as decisões 1 e 3 aplicam a regra 15 (o `claude` decide o que o plugin não sabe conferir) e a regra 6 (reservadas sempre recusadas); as outras corrigem o desenho. O Status das tasks não muda; a Task 9 (README) segue estes textos.
+
+### Decisões
+
+| #   | Decisão                                                                                                                                                                                                                                                                                                                                            | Muda                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 1   | Validação reduzida (sem `--help` legível): o valor de `--permission-mode` não é conferido, como o de `--effort` (regra 15: o `claude` decide). Em `--model`, `--effort` e `--permission-mode` vale só a conferência de valor ausente (`option '<long> <placeholder>' argument missing`). A completion continua oferecendo os valores de `FALLBACK` | Seção 2.2: linha "Valor de uma opção com `choices`" e modo reduzido; trade-off "Validação reduzida"; Testing |
+| 2   | `new_args.strip`: uma opção `list` na forma `=` leva também as palavras seguintes até a primeira que começa com `-`, como `validate` e o `claude` as leem (era "com `=`, só ela"). As outras formas com `=` continuam levando só a própria palavra                                                                                                 | Seção 3.1 (`strip` e tabela de exemplos); Testing                                                            |
+| 3   | Validação reduzida: uma palavra de um traço só cujo nome, antes de um `=`, tem mais de 2 caracteres (`-cp`, `-r<id>`, `-nnome`) é recusada como opção desconhecida, como com o `help` ("nome curto só sozinho"). Assim uma reservada nunca passa escondida numa forma curta colada (achado da revisão de segurança)                                | Seção 2.2 (linhas `-x` e "Nome fora do `help.by_name`"); trade-off "Nome curto só sozinho"; Testing          |
+| 4   | Texto do aviso de `--help` ilegível (seção 8) e do conselho do `warn` do `:checkhealth` (seção 7): `:Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value` (era "...and the values of --model, --effort and --permission-mode")                                                            | Seções 7 e 8; Testing                                                                                        |
+| 5   | `previous_active` guarda a sessão que era a ativa antes do `new`, não o número dela. No `on_start_failed` de origem `new`, o número atual dessa sessão é o `prefer` só se ela ainda estiver registrada (`owns`); senão, o `close` cai no vizinho (regra de hoje). Evita entregar a aba ativa a uma aba que reusou o número                         | Seções 3.1 e 4; Testing                                                                                      |
+
+### Texto que vale
+
+**Seção 2.2, tabela da validação:**
+
+| Palavra                          | Tratamento (substitui a linha aprovada)                                                                                                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-x` (duas letras)               | Nome curto. `-xvalor`, `-xy` e `-x=valor` não são formas aceitas: erro de opção desconhecida com a palavra inteira, com e sem `help`. Sem `help`, a regra é uma palavra que começa com um traço só e cujo nome, antes do primeiro `=`, tem mais de 2 caracteres; ela é recusada antes da conferência de reservada |
+| Nome fora do `help.by_name`      | Desconhecida: erro com a palavra como digitada. Sem `help`: passa (salvo a linha acima), e só `--model`, `--effort` e `--permission-mode` seguem as linhas abaixo, com o tipo `required` de `FALLBACK` e só a conferência de valor ausente                                                                        |
+| Valor de uma opção com `choices` | Como aprovado, só com `help`. Sem `help`, nenhum valor é conferido: `--permission-mode foo` passa, como `--effort foo`, e o `claude` decide (regra 15)                                                                                                                                                            |
+
+**Seção 3.1, `strip`:** "uma palavra cujo nome (antes do `=`) está no conjunto sai junto com os valores que o `claude` leria: `list` leva as seguintes até a primeira que começa com `-`, com ou sem `=`; as outras formas com `=` levam só a própria palavra; sem `=`, `required` leva a palavra seguinte (qualquer que seja, M8), `optional` leva a seguinte se ela não começa com `-`, `none` nenhuma". Linha nova na tabela de exemplos:
+
+| `terminal_cmd`                            | `new`            | Comando da aba                           |
+| ----------------------------------------- | ---------------- | ---------------------------------------- |
+| `claude --add-dir=../a ../b --model opus` | `--add-dir ../c` | `claude --model opus ... --add-dir ../c` |
+
+(`base_argv` = `claude --model opus`.)
+
+**Seção 3.1, campo `previous_active`:** tipo `ClaudinhoSession|nil`; a sessão que era a ativa antes do `new` (regra 18), ou `nil` na primeira aba.
+
+**Seção 4:** em `M.new`, `s.previous_active` recebe a sessão ativa (não `M.state.active`, que é o número). Em `M.on_start_failed`, origem `new`: `prefer` é `s.previous_active.number` quando `s.previous_active` existe e ainda está registrada (`owns`); senão, `prefer` fica `nil` e `M.close(s.number, { prefer })` segue a regra do vizinho.
+
+**Seção 7, linha `failed`:** `warn`: `Could not read the options of '<cmd> --help': <reason>`, com o conselho `:Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value; Claude checks the rest` (o final `; Claude checks the rest` fica como estava).
+
+**Seção 8, linha `--help` ilegível:** `[Claudinho] Could not read the options of '<cmd> --help' (<reason>): :Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value`.
+
+### Testing
+
+| Arquivo                        | Casos que mudam ou entram                                                                                                                                                                                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/new_args_spec.lua` | Validação reduzida: `--permission-mode foo` passa (como `--effort foo`); ausente nos três continua erro; `-cp`, `-r<id>`, `-nnome` e `-cp=x` recusados como `unknown option` com a palavra inteira; `-c` e `-r` continuam reservadas. `strip`: a linha nova da tabela de exemplos (`--add-dir=../a ../b`) |
+| `tests/unit/sessions_spec.lua` | `on_start_failed` de `new`: a sessão anterior fechada e o número dela reusado por outra aba antes da falha: a ativa passa ao vizinho, não à aba que reusou o número; a anterior ainda registrada volta a ser a ativa pelo número atual dela                                                               |
+| `tests/unit/commands_spec.lua` | O texto novo do aviso de `--help` ilegível (decisão 4)                                                                                                                                                                                                                                                    |
+| `tests/unit/health_spec.lua`   | O texto novo do conselho do `warn` (decisão 4)                                                                                                                                                                                                                                                            |
+
+### Esclarecimentos da revisão (não são decisões)
+
+O desenho de `session.output_tail` (seção 3.2) fica como aprovado; a implementação o lê assim:
+
+- O CR é tratado com atraso: um `\r` seguido de `\n` é fim de linha (inclusive `\r\r\n`), e um `\r` sozinho só recomeça a linha quando vem texto imprimível depois dele (sequências de escape e outros controles no meio não contam). Um `\r` sem texto imprimível depois, antes do `\n` ou no fim, não apaga a linha (`"hello world\r\r\n"` dá `hello world`).
+- O limite de 300 é em caracteres, não em bytes, e o corte nunca parte um caractere UTF-8.

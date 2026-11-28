@@ -33,6 +33,8 @@ The toolchain comes from [mise](https://mise.jdx.dev) (`mise.toml`). `mise run <
   - `sessions.lua` - registry of the per-tab sessions, active tab, routing, autocmds (`ExitPre`, then `VimLeavePre`)
   - `session.lua` - one session: server, lock file, settings and `claude` process (all-or-nothing start, restart, close order); the job gets its env vars only in its env and starts from argv, not a shell
   - `session_settings.lua`, `sources/relay.lua`, `sources/session_data.lua` - the per-session settings file, the relay script (always exits 0) and the parsing of the status line and hook JSON
+  - `claude_help.lua` - reads and interprets `<terminal_cmd> --help` (once per command, cached, 2 s timeout, no shell)
+  - `new_args.lua` - pure: validation, removal of overridden options, permission-mode warning and completion for `:Claudinho new <options>`
   - `user_statusline.lua` - resolution of the user's own `statusLine` (the relay chains it)
   - `sources/tui_screen.lua` - reads the tail of a tab's terminal buffer: prompt state (empty, text, none) and mode line
   - `tui_keys.lua` - keys sent to the Claude TUI (Shift+Tab, `/effort`, `/model`) behind the screen guard; its replies in `REPLIES`
@@ -44,7 +46,8 @@ The toolchain comes from [mise](https://mise.jdx.dev) (`mise.toml`). `mise run <
   - `terminal.lua` - facade over the active tab's terminal; `terminal/paste_fix.lua` - streamed-paste shim
   - `diff.lua`, `diff_inline.lua`, `selection.lua`, `lockfile.lua`, `integrations.lua`, `visual_commands.lua`
 - `tests/` - `unit/`, `integration/`, `mocks/`, `helpers/`, plus `minimal_init.lua` and `busted_setup.lua`
-  - `bin/claude_tui.lua` - TUI stub that draws measured screens; driven by `helpers/tui_stub.lua` and `helpers/tui_child.lua`
+  - `bin/claude_tui.lua` - TUI stub that draws measured screens; driven by `helpers/tui_stub.lua` and `helpers/tui_child.lua`; `--help` prints the help fixture (`CLAUDINHO_TUI_HELP`), `CLAUDINHO_TUI_EXIT` and `CLAUDINHO_TUI_EXIT_TEXT` make it exit at start, and its argv goes to `<dir>/<port>.argv` (read by `tui_stub.argv`)
+  - `fixtures/claude_help/` - `claude --help` texts (2.1.332 measured, and a non-Claude one)
   - `fixtures/tui/<claude version>/` - measured TUI screens, one per file (real U+00A0 after `❯`)
 - `fixtures/` - Neovim configs per file explorer (`netrw`, `nvim-tree`, `oil`, `mini-files`); `source fixtures/nvim-aliases.sh` then `vv <config>`
 - `scripts/` - test runner and helper scripts; `dump_tui_screen.lua` captures the active tab's screen into `tests/fixtures/tui/` (`:luafile scripts/dump_tui_screen.lua` asks for the name, and asks before overwriting)

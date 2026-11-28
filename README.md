@@ -50,29 +50,62 @@ Com lazy.nvim, o mesmo mapeamento fica em `keys`, com `mode = "x"`:
 
 `:Claudinho` sem subcomando é o mesmo que `:Claudinho toggle`. O comando completa os subcomandos, os números das abas (em `tab`, `tab-close` e `tab-restart`) e arquivos (em `add`). Um subcomando desconhecido mostra um erro com a lista dos válidos.
 
-| Subcomando                     | O que faz                                                                                                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `toggle`                       | Esconde a janela se ela está visível; senão a mostra. Sem abas, cria a aba 1                                                                                                         |
-| `open`                         | Mostra a janela e foca o terminal (já visível, só foca). Sem abas, cria a aba 1                                                                                                      |
-| `hide`                         | Esconde a janela. A sessão continua rodando                                                                                                                                          |
-| `focus`                        | Mostra e foca a janela; com ela em foco, esconde. Sem abas, cria a aba 1                                                                                                             |
-| `new`                          | Cria uma aba nova, com o menor número livre, na pasta atual do Neovim (`:pwd`)                                                                                                       |
-| `tab <n>`                      | Ativa a aba `n` e mostra a janela                                                                                                                                                    |
-| `tab-next`, `tab-prev`         | Ativam a aba seguinte ou a anterior (dão a volta)                                                                                                                                    |
-| `tab-close [n]`                | Encerra a aba `n`, ou a ativa sem número: rejeita os diffs dela, encerra o processo e remove o lock file. Não pede confirmação                                                       |
-| `tab-restart <n>`              | Reabre o Claude numa aba encerrada, com o mesmo número e na mesma pasta, retomando a conversa (`--resume`) quando ela é conhecida. Numa aba rodando, só avisa                        |
-| `kill-all`                     | Encerra todas as abas, rejeita todos os diffs e fecha a janela. Não pede confirmação                                                                                                 |
-| `send`                         | Envia a seleção visual (ou os arquivos selecionados na árvore) como @-mention para a aba ativa                                                                                       |
-| `add {arquivo} [início] [fim]` | Adiciona um arquivo (e, opcionalmente, um intervalo de linhas) ao contexto da aba ativa                                                                                              |
-| `tree-add`                     | Adiciona o arquivo (ou os arquivos selecionados) da árvore ao contexto                                                                                                               |
-| `send-text {texto}`            | Digita o texto no terminal da aba ativa e envia. `:Claudinho! send-text {texto}` ou `send-text! {texto}` só insere, sem enviar                                                       |
-| `diff-accept`, `diff-deny`     | Aceita ou rejeita o diff da janela atual                                                                                                                                             |
-| `close-all-diffs`              | Fecha os diffs que o próprio Claudinho abriu, de todas as abas; os pedidos que esperam a ativação de uma aba são rejeitados                                                          |
-| `select-model`                 | Escolhe um modelo (lista `models`). Com uma aba rodando, envia `/model <valor>` a ela, depois da [guarda](#a-guarda-das-teclas); sem abas, cria a aba 1 com `claude --model <valor>` |
-| `select-effort`                | Envia `/effort` à aba ativa, depois da [guarda](#a-guarda-das-teclas), mostra a janela, foca o terminal e deixa o seletor de esforço do Claude aberto. Sem abas, só avisa            |
-| `mode-next`                    | Envia Shift+Tab à aba ativa, depois da [guarda](#a-guarda-das-teclas): o Claude passa ao próximo modo de permissão. Não mostra nem foca a janela. Sem abas, só avisa                 |
+| Subcomando                     | O que faz                                                                                                                                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toggle`                       | Esconde a janela se ela está visível; senão a mostra. Sem abas, cria a aba 1                                                                                                                    |
+| `open`                         | Mostra a janela e foca o terminal (já visível, só foca). Sem abas, cria a aba 1                                                                                                                 |
+| `hide`                         | Esconde a janela. A sessão continua rodando                                                                                                                                                     |
+| `focus`                        | Mostra e foca a janela; com ela em foco, esconde. Sem abas, cria a aba 1                                                                                                                        |
+| `new [opções]`                 | Cria uma aba nova, com o menor número livre, na pasta atual do Neovim (`:pwd`). Com opções do `claude`, a aba abre com elas (veja [Abas com opções](#abas-com-opções-new-opções))               |
+| `tab <n>`                      | Ativa a aba `n` e mostra a janela                                                                                                                                                               |
+| `tab-next`, `tab-prev`         | Ativam a aba seguinte ou a anterior (dão a volta)                                                                                                                                               |
+| `tab-close [n]`                | Encerra a aba `n`, ou a ativa sem número: rejeita os diffs dela, encerra o processo e remove o lock file. Não pede confirmação                                                                  |
+| `tab-restart <n>`              | Reabre o Claude numa aba encerrada, com o mesmo número e na mesma pasta, retomando a conversa (`--resume`) quando ela é conhecida, e reaplicando as opções do `new`. Numa aba rodando, só avisa |
+| `kill-all`                     | Encerra todas as abas, rejeita todos os diffs e fecha a janela. Não pede confirmação                                                                                                            |
+| `send`                         | Envia a seleção visual (ou os arquivos selecionados na árvore) como @-mention para a aba ativa                                                                                                  |
+| `add {arquivo} [início] [fim]` | Adiciona um arquivo (e, opcionalmente, um intervalo de linhas) ao contexto da aba ativa                                                                                                         |
+| `tree-add`                     | Adiciona o arquivo (ou os arquivos selecionados) da árvore ao contexto                                                                                                                          |
+| `send-text {texto}`            | Digita o texto no terminal da aba ativa e envia. `:Claudinho! send-text {texto}` ou `send-text! {texto}` só insere, sem enviar                                                                  |
+| `diff-accept`, `diff-deny`     | Aceita ou rejeita o diff da janela atual                                                                                                                                                        |
+| `close-all-diffs`              | Fecha os diffs que o próprio Claudinho abriu, de todas as abas; os pedidos que esperam a ativação de uma aba são rejeitados                                                                     |
+| `select-model`                 | Escolhe um modelo (lista `models`). Com uma aba rodando, envia `/model <valor>` a ela, depois da [guarda](#a-guarda-das-teclas); sem abas, cria a aba 1 com `claude --model <valor>`            |
+| `select-effort`                | Envia `/effort` à aba ativa, depois da [guarda](#a-guarda-das-teclas), mostra a janela, foca o terminal e deixa o seletor de esforço do Claude aberto. Sem abas, só avisa                       |
+| `mode-next`                    | Envia Shift+Tab à aba ativa, depois da [guarda](#a-guarda-das-teclas): o Claude passa ao próximo modo de permissão. Não mostra nem foca a janela. Sem abas, só avisa                            |
 
 `send`, `add` e `tree-add` sem nenhuma aba criam a aba 1 e entregam o @-mention quando ela conectar. Com a aba ativa encerrada, eles respondem `Claude <n> has exited; run :Claudinho tab-restart <n>` e não enviam nada. Os envios vão só para a aba ativa: as outras não recebem nada do editor.
+
+### Abas com opções (`new [opções]`)
+
+`:Claudinho new` sem nada depois abre a aba de sempre. Com opções do `claude`, a aba abre com elas, só nela:
+
+```vim
+:Claudinho new --model sonnet --effort medium --permission-mode plan
+```
+
+- **Formas aceitas.** O valor vem depois de um espaço ou de `=` (`--model sonnet`, `--model=sonnet`). Aspas, barra invertida e `~` no começo da palavra funcionam como no `terminal_cmd`: `--append-system-prompt "seja breve"`. Nenhum shell é usado. O nome curto (`-n`) só vale sozinho: `-nnome` e `-xy` são recusados. Um valor que começa com `-` só passa com `=` (`--model=-x`); depois de um espaço, a palavra é lida como outra opção e o valor é dado como ausente.
+- **Opção repetida.** Numa opção de valor único, vale a última (`--model sonnet --model opus` abre com `opus`). `--permission-mode` e `--dangerously-skip-permissions` contam como a mesma opção. As que aceitam várias (como `--add-dir`) ficam todas.
+- **Vence o `terminal_cmd`.** Uma opção do `new` vence a mesma opção do `terminal_cmd`, só naquela aba: o `terminal_cmd` não muda e as outras abas continuam como estão. As opções do `terminal_cmd` que o `new` não repete valem como sempre.
+- **Validação.** O plugin lê o `<terminal_cmd> --help` uma vez por sessão do Neovim (no máximo 2 s) e confere os nomes, o valor ausente e as escolhas de cada opção. Uma opção desconhecida, uma palavra solta ou um valor fora das escolhas dá um erro (sempre visível), por exemplo `[Claudinho] new: unknown option '--foo'`, e nenhuma aba é criada.
+- **Reservadas.** Estas são sempre recusadas, com o motivo na mensagem (`[Claudinho] new: --resume can't be used with new (...)`):
+
+| Opções                                                                                            | Motivo                                                          |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `--settings`                                                                                      | O plugin passa o arquivo de settings da própria aba             |
+| `--ide`                                                                                           | A aba já se conecta ao servidor do próprio Neovim               |
+| `-r`, `--resume`, `-c`, `--continue`, `--fork-session`, `--from-pr`, `--teleport`, `--session-id` | `new` sempre abre uma conversa nova; o `tab-restart` retoma uma |
+| `-p`, `--print`                                                                                   | Responde e sai, sem abrir a TUI do Claude                       |
+| `--bg`, `--background`, `--desktop`, `--cloud`, `--environment`, `--tmux`                         | A sessão rodaria fora do terminal da aba                        |
+| `-h`, `--help`, `-v`, `--version`                                                                 | Imprimem e saem                                                 |
+| `--bare`                                                                                          | O `claude` não conecta ao Neovim nesse modo                     |
+
+- **Completion.** Depois de `new`, o `<Tab>` oferece `--model`, `--effort` e `--permission-mode` (os que ainda não estão na linha), depois as outras opções do `--help`, sem as reservadas. Depois de um desses três (ou de `--model=`, `--effort=`, `--permission-mode=`), oferece os valores: os `value` de `models` na config, os níveis de esforço e os modos de permissão do `--help`. Depois de outra opção que pede valor, não oferece nada. A primeira completion do comando já inicia a leitura do `--help` em segundo plano.
+- **`--help` ilegível.** Sem o `--help` (programa que não é o Claude, erro ou mais de 2 s), a validação é reduzida: as reservadas continuam recusadas, uma palavra de um traço só com mais de 2 letras antes do `=` (`-cp`, `-r<id>`) é recusada como opção desconhecida, e `--model`, `--effort` e `--permission-mode` precisam de um valor. Nenhum valor é conferido (`--permission-mode foo` passa) e o resto vai como está: o `claude` decide. A completion oferece só esses três e os valores deles. Uma vez por sessão do Neovim, com `notify = true`, sai o aviso `[Claudinho] Could not read the options of '<cmd> --help' (<motivo>): :Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value`. Com o programa ausente não há aviso: a partida mostra o erro de sempre.
+- **Opção que só o `claude` recusa.** Se o `claude` sai antes de ficar pronto (por exemplo `:Claudinho new --autocompact 5`, que o plugin deixa passar e o `claude` recusa), a aba é desfeita, a aba que estava ativa antes volta a ser a ativa e sai o erro, sempre visível, com a mensagem dele: `[Claudinho] new: claude did not start: <mensagem>`. Se ele sai sem dizer nada, a mensagem é `exited with code <n>`. Sair num diálogo de confiança da pasta ou de `bypassPermissions` também conta. Não há tempo limite: uma aba que nunca dá sinal de pronto fica como está até o `claude` sair.
+- **Avisos de modo.** Uma aba que abre em `bypassPermissions` (por `--permission-mode bypassPermissions` ou `--dangerously-skip-permissions`) ou em `dontAsk` mostra, sempre (mesmo com `notify = false`), `Claude <n> started in bypassPermissions mode: every tool runs without asking` ou `Claude <n> started in dontAsk mode: every tool that would ask is denied`. O aviso se repete a cada `tab-restart` dessa aba.
+- **`tab-restart`.** Uma aba aberta com opções guarda essas opções (só em memória) e o `tab-restart` as reaplica, junto com o `--resume`, sem ler o `--help` de novo. Elas vencem o que foi trocado dentro da TUI: um modelo escolhido com `/model` ou um modo trocado com Shift+Tab voltam ao valor das opções. Se o `claude` sai antes de ficar pronto no `tab-restart`, a aba continua `[exited]`, com as opções guardadas, e sai `[Claudinho] tab-restart: claude did not start: ...`.
+- **`--safe-mode`.** É aceito: a aba abre e conecta ao próprio servidor (o `/ide` mostra o Neovim), mas o `claude` desliga a statusline e os hooks, então o status fica parcial: sem modelo nem esforço, com o modo lido do rodapé da TUI, como com `disableAllHooks`.
+
+As outras formas de abrir uma aba (`toggle`, `open`, `focus`, `select-model` sem abas, o `+` da barra e o preset) não passam opções.
 
 ## Abas, winbar e statusline
 
@@ -290,9 +323,9 @@ O preset nunca sobrescreve um mapeamento seu: uma tecla já mapeada fica de fora
 
 O Claudinho separa três classes de mensagem:
 
-- Erros (comando do Claude ausente, porta ou lock file que falha, subcomando ou argumento inválido, valor de config inválido) aparecem sempre.
-- Respostas a um comando que não fez o pedido (`No Claude tabs open`, `Claude <n> is still running`, envio para uma aba encerrada) também aparecem sempre.
-- Avisos informativos aparecem só com `notify = true`: um diff pendente numa aba em segundo plano (`Claude <n>: pending diff for <arquivo>`), `Claude <n> exited`, as chaves removidas, o claudecode.nvim instalado e as teclas do preset já mapeadas. Com `notify = false`, o estado continua visível: as marcas `● diff` e `[exited]` na barra de abas e o `:checkhealth claudinho`.
+- Erros (comando do Claude ausente, porta ou lock file que falha, subcomando ou argumento inválido, opção inválida do `new`, `claude did not start`, valor de config inválido) aparecem sempre.
+- Respostas a um comando que não fez o pedido (`No Claude tabs open`, `Claude <n> is still running`, envio para uma aba encerrada) e os avisos de modo de uma aba aberta com opções (`bypassPermissions`, `dontAsk`) também aparecem sempre.
+- Avisos informativos aparecem só com `notify = true`: um diff pendente numa aba em segundo plano (`Claude <n>: pending diff for <arquivo>`), `Claude <n> exited`, as chaves removidas, o claudecode.nvim instalado, as teclas do preset já mapeadas e o `--help` ilegível do `new`. Com `notify = false`, o estado continua visível: as marcas `● diff` e `[exited]` na barra de abas e o `:checkhealth claudinho`.
 
 Os textos saem em inglês, como mensagens do plugin.
 
@@ -345,7 +378,7 @@ vim.api.nvim_create_autocmd("User", {
 
 ## Health check
 
-`:checkhealth claudinho` confere a versão do Neovim, o `setup()`, a CLI `claude` e as abas: sem abas, uma linha informativa; por aba, a porta, o número de clientes e o lock file (com erro se o lock file sumiu), ou o código de saída de uma aba encerrada. Também mostra, como aviso, o claudecode.nvim instalado e cada chave removida que a sua config ainda tem (`Removed config key: <chave>`), mesmo com `notify = false`.
+`:checkhealth claudinho` confere a versão do Neovim, o `setup()`, a CLI `claude` e as abas: sem abas, uma linha informativa; por aba, a porta, o número de clientes e o lock file (com erro se o lock file sumiu), ou o código de saída de uma aba encerrada. Na CLI, uma linha com o resultado da leitura do `<terminal_cmd> --help` que o `new` usa: `Options for :Claudinho new: <n> read from '<cmd> --help'` (ok) ou `Could not read the options of '<cmd> --help': <motivo>` (aviso, com o conselho de que a validação fica reduzida; com o programa ausente, só o erro da CLI). Também mostra, como aviso, o claudecode.nvim instalado e cada chave removida que a sua config ainda tem (`Removed config key: <chave>`), mesmo com `notify = false`.
 
 ## Vindo do claudecode.nvim
 

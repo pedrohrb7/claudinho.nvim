@@ -1,5 +1,5 @@
 --- Files of the TUI stub (`tests/bin/claude_tui.lua`) as the specs use them: the command a tab runs, the bytes the stub
---- received and the screen it draws. A stub finds its files in `CLAUDINHO_TUI_DIR`, by the port of its tab.
+--- received, the arguments it was started with and the screen it draws. A stub finds its files in `CLAUDINHO_TUI_DIR`, by the port of its tab.
 local M = {}
 
 local repo = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
@@ -41,6 +41,40 @@ function M.received(dir, port)
   local bytes = file:read("*a")
   file:close()
   return bytes
+end
+
+---The arguments the stub of a tab was started with (the words after the script, as the plugin built them).
+---@param dir string
+---@param port integer Port of the tab
+---@return string[]|nil argv Nil when the stub wrote none
+function M.argv(dir, port)
+  local file = io.open(("%s/%d.argv"):format(dir, port), "rb")
+  if not file then
+    return nil
+  end
+  local bytes = file:read("*a")
+  file:close()
+  local words = {}
+  for word in bytes:gmatch("([^%z]*)%z") do
+    words[#words + 1] = word
+  end
+  return words
+end
+
+---The ports of the stubs that have recorded their arguments, in numeric order: the way to find a stub whose tab is
+---gone (a start that failed).
+---@param dir string
+---@return integer[] ports
+function M.ports(dir)
+  local ports = {}
+  for name, kind in vim.fs.dir(dir) do
+    local port = kind == "file" and name:match("^(%d+)%.argv$") or nil
+    if port then
+      ports[#ports + 1] = tonumber(port)
+    end
+  end
+  table.sort(ports)
+  return ports
 end
 
 ---Forget the bytes received so far.

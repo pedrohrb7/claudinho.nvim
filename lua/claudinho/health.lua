@@ -55,6 +55,21 @@ local function check_setup(claudinho)
   return false
 end
 
+---The reading of `<cmd> --help` that `:Claudinho new` uses (reads it now when it was not read yet).
+---@param cmd string The command, as configured or `claude`
+local function check_help(cmd)
+  local claude_help = require("claudinho.claude_help")
+  claude_help.get(cmd)
+  local status = claude_help.status(cmd)
+  if status.state == "ok" then
+    ok(("Options for :Claudinho new: %d read from '%s --help'"):format(status.count, cmd))
+  else
+    warn(("Could not read the options of '%s --help': %s"):format(cmd, tostring(status.reason)), {
+      ":Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value; Claude checks the rest",
+    })
+  end
+end
+
 ---@param config table The merged plugin config
 local function check_cli(config)
   local terminal_cmd = config.terminal_cmd
@@ -77,6 +92,8 @@ local function check_cli(config)
   else
     warn(("'%s --version' failed; the configured command may not be the Claude CLI"):format(exe))
   end
+
+  check_help(cmd)
 end
 
 ---@param config table The merged plugin config

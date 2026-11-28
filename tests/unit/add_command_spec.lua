@@ -93,6 +93,16 @@ describe("Claudinho add command", function()
           apply = function(opts)
             return opts or {}
           end,
+          current = function()
+            return { terminal_cmd = "claude" }
+          end,
+        }
+      elseif mod == "claudinho.claude_help" then
+        return {
+          prefetch = function() end,
+          get = function()
+            return nil
+          end,
         }
       elseif mod == "claudinho.diff" then
         return {

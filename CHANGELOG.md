@@ -8,6 +8,18 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+### Added
+
+- `:Claudinho new [options]`: opens a tab with `claude` options, for that tab only (`:Claudinho new --model sonnet --effort medium --permission-mode plan`). The options are validated against the interpreted `<terminal_cmd> --help` (read once per session, 2 s at most): unknown options, stray words, a missing value and values outside the choices are refused with an error and no tab. Options that resume, print, leave the terminal, replace the plugin's settings or connection, or exit (`--resume`, `--continue`, `--print`, `--settings`, `--ide`, `--bare`, `--help`, ...) are always refused with their reason. An option of `new` beats the same one in `terminal_cmd` on that tab, and a repeated single-value option keeps the last one. Without a readable `--help` only the reserved options and the value of `--model`, `--effort` and `--permission-mode` are checked, with an info notice once per session.
+- Completion for `:Claudinho new`: the options of `--help` (the reserved ones left out), the `models` of the config for `--model`, the effort levels and the permission modes.
+- A warning, always shown, when a tab opens in `bypassPermissions` or `dontAsk` mode (`--permission-mode` or `--dangerously-skip-permissions`), repeated at `tab-restart`.
+- A tab that exits before it is ready (an option that only `claude` refuses, a dialog left) is undone: the tab that was active comes back and the error shows the output of `claude` (`[Claudinho] new: claude did not start: <message>`). On `tab-restart` the tab stays `[exited]` with the same error.
+- `:checkhealth claudinho` shows a line with the result of reading `<terminal_cmd> --help` (`Options for :Claudinho new: <n> read from '<cmd> --help'`, or a warning with the reason).
+
+### Changed
+
+- `tab-restart` of a tab opened with options reapplies those options (after `--resume`), and they win over a model or mode changed inside the TUI.
+
 ## [0.3.2] - 2026-11-26
 
 ### Fixed

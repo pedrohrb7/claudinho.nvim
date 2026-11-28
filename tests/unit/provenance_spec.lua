@@ -47,7 +47,9 @@ describe("provenance lines", function()
 
   -- new modules, with no file in the upstream: no origin line
   local new_modules = {
+    "claude_help.lua",
     "conflict.lua",
+    "new_args.lua",
     "notify.lua",
     "sessions.lua",
     "session_settings.lua",

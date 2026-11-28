@@ -123,6 +123,12 @@
 ---@field co thread The coroutine of the tool call; resumed with "reject" when the session closes
 
 -- One Claude session: the content of one tab (lua/claudinho/session.lua)
+---@class ClaudinhoStartWatch
+---@field origin "new"|"tab-restart"
+---@field output string[]   -- raw chunks of on_stdout, at most WATCH_BYTES in total (oldest dropped)
+---@field bytes integer
+---@field started_at integer -- vim.uv.now(), for the debug log
+
 ---@class ClaudinhoSession
 ---@field number integer
 ---@field cwd string                 -- getcwd() of the window at creation (rules 4 and 8)
@@ -145,6 +151,10 @@
 ---@field closing boolean
 ---@field config ClaudinhoConfig     -- the configuration the session was made with
 ---@field format_path (fun(file_path: string): string, boolean)|nil -- for the mention queue
+---@field open_args string[]|nil        -- the opening options of `:Claudinho new` (rule 30); nil in a tab opened without them. Memory only
+---@field base_argv string[]|nil        -- `new_args.strip(parse_command(base_cmd), open_args, help)`, made once in `session.new`; nil without options
+---@field previous_active ClaudinhoSession|nil -- the session that was active before `new`, not its number (rule 18)
+---@field watch ClaudinhoStartWatch|nil -- exists from the `jobstart` of a start with `open_args` until the first sign of being ready (or the exit)
 
 -- Where the selection tracking sends its updates: the default server facade or the router of claudinho.sessions
 ---@class ClaudinhoSelectionRouter
@@ -181,6 +191,27 @@
 ---@field vim_insert boolean The footer shows the vim `-- INSERT --` marker
 ---@field mode string|nil Mode code (`default`, `plan`, ...) or the unknown label as it came; nil when the screen does not decide
 ---@field mode_line boolean Whether a mode line was found
+
+-- One entry of the `Options:` section of `claude --help`
+---@class ClaudinhoCliOption
+---@field long string The last `--` name of the entry, e.g. "--allowed-tools", "--model"
+---@field names string[] Every name of the entry, in help order, e.g. { "--allowedTools", "--allowed-tools" }
+---@field value "none"|"required"|"optional"|"list"
+---@field placeholder string|nil e.g. "<model>", "[value]", "<tools...>"
+---@field choices string[]|nil From "(choices: ...)", in help order
+---@field repeatable boolean `value` is "list", or the description has "(default: [])"
+---@field levels string[]|nil Only --effort: the levels listed in its description
+
+-- The interpreted `claude --help`
+---@class ClaudinhoCliHelp
+---@field options ClaudinhoCliOption[] In help order
+---@field by_name table<string, ClaudinhoCliOption> Every name -> its entry
+
+-- The state of the reading of `claude --help` for one command
+---@class ClaudinhoCliHelpStatus
+---@field state "unread"|"reading"|"ok"|"failed"
+---@field count integer|nil Number of entries, when `state` is "ok"
+---@field reason string|nil Why the reading failed, when `state` is "failed"
 
 -- Main module state
 ---@class ClaudinhoState

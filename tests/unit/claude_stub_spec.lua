@@ -22,4 +22,13 @@ describe("the stub claude on PATH", function()
 
     assert.equal("claude-stub (claudinho.nvim tests)\n", sh("claude --version"))
   end)
+
+  it("prints the measured help of Claude Code 2.1.332 for --help and exits 0", function()
+    local file = assert(io.open(root .. "/tests/fixtures/claude_help/2.1.332.txt", "r"))
+    local fixture = file:read("*a")
+    file:close()
+
+    assert.equal(fixture, sh("claude --help"))
+    assert.equal("0\n", sh("claude --help >/dev/null; echo $?"))
+  end)
 end)

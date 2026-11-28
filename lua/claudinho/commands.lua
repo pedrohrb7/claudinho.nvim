@@ -610,8 +610,50 @@ function handlers.focus()
   end
 end
 
-function handlers.new()
-  sessions().new()
+---The command of the Claude CLI as configured, the key of the `--help` reading.
+---@return string
+local function terminal_cmd()
+  local cmd = require("claudinho.config").current().terminal_cmd
+  return (type(cmd) == "string" and cmd ~= "") and cmd or "claude"
+end
+
+---Tell once that the `--help` could not be read. Not for a missing program: starting Claude shows that error.
+---@param cmd string
+---@param reason string|nil
+local function warn_unreadable(cmd, reason)
+  reason = reason or "unknown reason"
+  if reason:find("is not executable", 1, true) then
+    return
+  end
+  notify.info(
+    ("[Claudinho] Could not read the options of '%s --help' (%s): :Claudinho new checks only the reserved options and that --model, --effort and --permission-mode have a value"):format(
+      cmd,
+      reason
+    ),
+    { once = true }
+  )
+end
+
+---`:Claudinho new [options]`: without options exactly `sessions.new()`; with them, the options are validated against
+---the `--help` of the Claude CLI and the tab starts with them.
+function handlers.new(opts)
+  local rest = (opts.args or ""):match("^%s*%S+%s*(.-)%s*$") or ""
+  if rest == "" then
+    sessions().new()
+    return
+  end
+  local words = require("claudinho.utils").parse_command(rest)
+  local cmd = terminal_cmd()
+  local help, reason = require("claudinho.claude_help").get(cmd)
+  if not help then
+    warn_unreadable(cmd, reason)
+  end
+  local args, err = require("claudinho.new_args").validate(words, help)
+  if not args then
+    notify.error("[Claudinho] new: " .. err)
+    return
+  end
+  sessions().new(nil, { open_args = args, help = help })
 end
 
 handlers["tab"] = function(opts)
@@ -741,8 +783,8 @@ function M.run(opts)
   handler(opts, bang)
 end
 
----Complete `:Claudinho`: the subcommands, the numbers of the tabs for `tab`, `tab-close` and `tab-restart`, and the
----files for `add`.
+---Complete `:Claudinho`: the subcommands, the numbers of the tabs for `tab`, `tab-close` and `tab-restart`, the files
+---for `add`, and the options of Claude for `new`.
 ---@param arg_lead string The word being completed
 ---@param cmd_line string The whole command line
 ---@param cursor_pos integer|nil
@@ -757,6 +799,10 @@ function M.complete(arg_lead, cmd_line, cursor_pos)
   -- The word under the cursor is not complete yet unless the line ends in a space.
   local index = rest:match("%s$") and #words + 1 or math.max(#words, 1)
 
+  local cmd = terminal_cmd()
+  local claude_help = require("claudinho.claude_help")
+  claude_help.prefetch(cmd)
+
   local matches = {}
   if index == 1 then
     for _, name in ipairs(M.SUBCOMMANDS) do
@@ -764,6 +810,16 @@ function M.complete(arg_lead, cmd_line, cursor_pos)
         matches[#matches + 1] = name
       end
     end
+  elseif words[1] == "new" then
+    -- The complete words after `new`: the one under the cursor is not among them.
+    local text = rest:match("^%S+%s*(.*)$") or ""
+    if not text:match("%s$") then
+      text = text:gsub("%S*$", "")
+    end
+    local previous = require("claudinho.utils").parse_command(text)
+    local help = claude_help.get(cmd)
+    matches =
+      require("claudinho.new_args").complete(arg_lead, previous, help, require("claudinho.config").current().models)
   elseif index == 2 then
     local sub = words[1]
     if sub == "tab" or sub == "tab-close" or sub == "tab-restart" then

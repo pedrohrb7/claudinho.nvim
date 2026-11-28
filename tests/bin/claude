@@ -1,8 +1,11 @@
 #!/bin/sh
 # Stub for the Claude CLI, first on PATH in every test. It idles like the CLI, for 30 seconds at most, so a job that
-# no test stops still ends.
+# no test stops still ends. `--help` prints the measured output of Claude Code 2.1.332.
 if [ "${1:-}" = "--version" ]; then
   echo "claude-stub (claudinho.nvim tests)"
   exit 0
+fi
+if [ "${1:-}" = "--help" ]; then
+  exec cat "$(dirname "$0")/../fixtures/claude_help/2.1.332.txt"
 fi
 exec sleep 30

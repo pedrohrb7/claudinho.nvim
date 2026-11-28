@@ -180,6 +180,9 @@ describe("session", function()
       on_connect = function(session, client)
         table.insert(sessions_calls, { "on_connect", session, client })
       end,
+      on_start_failed = function(session, info)
+        table.insert(sessions_calls, { "on_start_failed", session, info })
+      end,
       reject_waiting = function(session)
         table.insert(sessions_calls, { "reject_waiting", session })
         session.pending_diffs = {}
@@ -1395,6 +1398,422 @@ describe("session", function()
 
         assert.same({ buf }, state.deleted_bufs)
       end)
+    end)
+  end)
+
+  describe("opening options", function()
+    local SETTINGS = "/tmp/nvim.x/0.claudinho-1.json"
+    local attached
+
+    before_each(function()
+      attached = {}
+      stub(vim.api, "nvim_buf_attach", function(buf, send_buffer, opts)
+        table.insert(attached, { buf = buf, send_buffer = send_buffer, opts = opts })
+        return true
+      end)
+    end)
+
+    ---A session with opening options, started.
+    local function with_options(open_args, cmd, origin)
+      local session = session_module.new(1, { terminal_cmd = cmd, env = {} }, { open_args = open_args })
+      assert.is_true((session_module.start(session, nil, origin and { origin = origin } or nil)))
+      return session
+    end
+
+    describe("new", function()
+      it("keeps the options and strips the configured command once", function()
+        local session = session_module.new(
+          1,
+          { terminal_cmd = "claude --model opus --verbose", env = {} },
+          { open_args = { "--model", "sonnet" } }
+        )
+        assert.same({ "--model", "sonnet" }, session.open_args)
+        assert.same({ "claude", "--verbose" }, session.base_argv)
+        assert.equals("claude --model opus --verbose", session.base_cmd)
+      end)
+
+      it("has no options and no stripped command without open_args", function()
+        local session = session_module.new(1, { terminal_cmd = "claude --model opus", env = {} })
+        assert.is_nil(session.open_args)
+        assert.is_nil(session.base_argv)
+        assert.is_nil(session.watch)
+      end)
+
+      it("takes an empty list as options (a tab with options that sets none)", function()
+        local session = session_module.new(1, { terminal_cmd = "claude --model opus", env = {} }, { open_args = {} })
+        assert.same({}, session.open_args)
+        assert.same({ "claude", "--model", "opus" }, session.base_argv)
+      end)
+
+      it("strips with the help it is given", function()
+        local effort = { long = "--effort", names = { "--effort" }, value = "required", repeatable = false }
+        local help = { options = { effort }, by_name = { ["--effort"] = effort } }
+        local session = session_module.new(
+          1,
+          { terminal_cmd = "claude --effort low --verbose", env = {} },
+          { open_args = { "--effort", "high" }, help = help }
+        )
+        assert.same({ "claude", "--verbose" }, session.base_argv)
+      end)
+    end)
+
+    describe("argv", function()
+      it("is the stripped command, --settings, the extra arguments and the options, in that order", function()
+        local session = session_module.new(
+          1,
+          { terminal_cmd = "claude --model opus --verbose", env = {} },
+          { open_args = { "--model", "sonnet", "--add-dir", "../a" } }
+        )
+        session_module.start(session, { "--resume=abc" })
+        assert.same(
+          { "claude", "--verbose", "--settings", SETTINGS, "--resume=abc", "--model", "sonnet", "--add-dir", "../a" },
+          state.jobstart_calls[1].cmd
+        )
+      end)
+
+      it("checks the first word of the stripped command", function()
+        local checked
+        vim.fn.executable = function(name)
+          checked = name
+          return 1
+        end
+        with_options({ "--verbose" }, "/opt/claude --model opus")
+        assert.equals("/opt/claude", checked)
+      end)
+
+      it("keeps the argv and the job options of today without options", function()
+        session_module.start(session_module.new(1, { terminal_cmd = "claude --model opus", env = {} }))
+        local call = state.jobstart_calls[1]
+        assert.same({ "claude", "--model", "opus", "--settings", SETTINGS }, call.cmd)
+        assert.is_nil(call.opts.on_stdout)
+        assert.same({}, attached)
+        local keys = {}
+        for key in pairs(call.opts) do
+          table.insert(keys, key)
+        end
+        table.sort(keys)
+        assert.same({ "cwd", "env", "on_exit", "term" }, keys)
+      end)
+
+      it("restarts with --resume before the options, and reads no --help", function()
+        local saved_help = package.loaded["claudinho.claude_help"]
+        package.loaded["claudinho.claude_help"] = {
+          get = function()
+            error("restart must not read the help")
+          end,
+        }
+        local session = with_options({ "--model", "sonnet" }, "claude --model opus")
+        session.data.session_id = SID
+        state.jobstart_calls[1].opts.on_exit(77, 0)
+        state.jobstart_calls = {}
+
+        local ok = session_module.restart(session)
+        package.loaded["claudinho.claude_help"] = saved_help
+
+        assert.is_true(ok)
+        assert.same(
+          { "claude", "--settings", SETTINGS, "--resume=" .. SID, "--model", "sonnet" },
+          state.jobstart_calls[1].cmd
+        )
+        assert.equals("tab-restart", session.watch.origin)
+      end)
+
+      it("restarts with the options alone when there is no session id", function()
+        local session = with_options({ "--verbose" }, "claude")
+        state.jobstart_calls[1].opts.on_exit(77, 0)
+        state.jobstart_calls = {}
+        assert.is_true((session_module.restart(session)))
+        assert.same({ "claude", "--settings", SETTINGS, "--verbose" }, state.jobstart_calls[1].cmd)
+      end)
+    end)
+
+    describe("the watch", function()
+      it("exists after a start with options, for the origin of the start", function()
+        local session = with_options({ "--verbose" }, "claude")
+        assert.equals("new", session.watch.origin)
+        assert.same({}, session.watch.output)
+        assert.equals(0, session.watch.bytes)
+        assert.is_function(state.jobstart_calls[1].opts.on_stdout)
+        assert.equals(1, #attached)
+        assert.equals(session.buf, attached[1].buf)
+        assert.is_false(attached[1].send_buffer)
+      end)
+
+      it("takes the origin from opts", function()
+        local session = with_options({}, "claude", "tab-restart")
+        assert.equals("tab-restart", session.watch.origin)
+      end)
+
+      it("does not exist after a failed start", function()
+        state.lock_create = { false, "boom" }
+        local session = session_module.new(1, config, { open_args = { "--verbose" } })
+        assert.is_false((session_module.start(session)))
+        assert.is_nil(session.watch)
+      end)
+
+      it("ends with a statusline POST", function()
+        local session = with_options({ "--verbose" }, "claude")
+        server_opts.on_post("statusline", "{}")
+        assert.is_nil(session.watch)
+      end)
+
+      it("ends with a hook POST", function()
+        local session = with_options({ "--verbose" }, "claude")
+        server_opts.on_post("hook", "{}")
+        assert.is_nil(session.watch)
+      end)
+
+      it("ends with the handshake of a client", function()
+        local session = with_options({ "--verbose" }, "claude")
+        server_opts.on_open({ id = "c1" })
+        assert.is_nil(session.watch)
+      end)
+
+      it("ends when the screen shows the prompt", function()
+        local session = with_options({ "--verbose" }, "claude")
+        state.screen = { prompt = "empty" }
+        attached[1].opts.on_lines()
+        assert.is_nil(session.watch)
+        assert.same({ session.buf }, state.read_bufs)
+      end)
+
+      it("does not end when the screen has no prompt", function()
+        local session = with_options({ "--verbose" }, "claude")
+        state.screen = { prompt = nil }
+        assert.is_nil(attached[1].opts.on_lines())
+        assert.is_not_nil(session.watch)
+      end)
+
+      it("does not end when the screen read raises", function()
+        local session = with_options({ "--verbose" }, "claude")
+        state.read_raises = true
+        attached[1].opts.on_lines()
+        assert.is_not_nil(session.watch)
+      end)
+
+      it("asks for one screen reading at a time", function()
+        local session = with_options({ "--verbose" }, "claude")
+        local pending = {}
+        stub(vim, "schedule", function(fn)
+          table.insert(pending, fn)
+        end)
+        state.screen = { prompt = nil }
+        attached[1].opts.on_lines()
+        attached[1].opts.on_lines()
+        assert.equals(1, #pending)
+        pending[1]()
+        attached[1].opts.on_lines()
+        assert.equals(2, #pending)
+        assert.is_not_nil(session.watch)
+      end)
+
+      it("turns the screen listener off when the watch is over", function()
+        with_options({ "--verbose" }, "claude")
+        server_opts.on_post("hook", "{}")
+        assert.is_true(attached[1].opts.on_lines())
+        assert.same({}, state.read_bufs)
+      end)
+
+      it("ignores the output after it is over", function()
+        local session = with_options({ "--verbose" }, "claude")
+        local opts = state.jobstart_calls[1].opts
+        server_opts.on_open({ id = "c1" })
+        opts.on_stdout(77, { "late" })
+        assert.is_nil(session.watch)
+      end)
+
+      it("keeps the raw chunks of the output", function()
+        local session = with_options({ "--verbose" }, "claude")
+        local opts = state.jobstart_calls[1].opts
+        opts.on_stdout(77, { "ab", "cd" })
+        opts.on_stdout(77, { "ef" })
+        assert.equals("ab\ncdef", table.concat(session.watch.output))
+        assert.equals(7, session.watch.bytes)
+      end)
+
+      it("cuts the oldest bytes beyond 8 KB", function()
+        local session = with_options({ "--verbose" }, "claude")
+        local opts = state.jobstart_calls[1].opts
+        opts.on_stdout(77, { string.rep("a", 6000) })
+        opts.on_stdout(77, { string.rep("b", 6000) })
+        local kept = table.concat(session.watch.output)
+        assert.equals(session_module.WATCH_BYTES, #kept)
+        assert.equals(8192, session.watch.bytes)
+        assert.equals(string.rep("a", 2192) .. string.rep("b", 6000), kept)
+      end)
+
+      it("is dropped by close", function()
+        local session = with_options({ "--verbose" }, "claude")
+        stub(vim, "wait", function()
+          return true
+        end)
+        session_module.close(session)
+        assert.is_nil(session.watch)
+      end)
+    end)
+
+    describe("when the process ends", function()
+      it("tells on_start_failed, with the origin, the code and the tail, before it is ready", function()
+        local session = with_options({ "--verbose" }, "claude")
+        state.jobstart_calls[1].opts.on_stdout(77, { "error: bad option\r\n" })
+        state.jobstart_calls[1].opts.on_exit(77, 1)
+
+        assert.equals("exited", session.state)
+        assert.equals(1, session.exit_code)
+        assert.is_nil(session.watch)
+        assert.equals(1, #sessions_calls)
+        assert.equals("on_start_failed", sessions_calls[1][1])
+        assert.equals(session, sessions_calls[1][2])
+        assert.same({ origin = "new", code = 1, tail = "error: bad option" }, sessions_calls[1][3])
+      end)
+
+      it("logs the final argv and the exit before ready with its code, under the new component", function()
+        local logger = require("claudinho.logger")
+        local seen = {}
+        stub(logger, "debug", function(component, ...)
+          local parts = {}
+          for _, v in ipairs({ ... }) do
+            table.insert(parts, tostring(v))
+          end
+          table.insert(seen, { component, table.concat(parts, " ") })
+        end)
+        with_options({ "--model", "opus" }, "claude")
+        state.jobstart_calls[1].opts.on_exit(77, 3)
+
+        local argv_line, exit_line
+        for _, entry in ipairs(seen) do
+          if entry[2]:find("argv", 1, true) then
+            assert.equals("new", entry[1])
+            argv_line = entry[2]
+          elseif entry[2]:find("exited before ready", 1, true) then
+            assert.equals("new", entry[1])
+            exit_line = entry[2]
+          end
+        end
+        assert.is_not_nil(argv_line)
+        assert.is_truthy(argv_line:find("opus", 1, true))
+        assert.is_not_nil(exit_line)
+        assert.is_truthy(exit_line:find("code 3", 1, true))
+      end)
+
+      it("releases the server and the files as before", function()
+        with_options({ "--verbose" }, "claude")
+        log = {}
+        state.jobstart_calls[1].opts.on_exit(77, 1)
+        assert.same({ "server.stop", "lock.remove", "settings.remove" }, log)
+      end)
+
+      it("gives a nil tail when the process wrote nothing readable", function()
+        with_options({}, "claude", "tab-restart")
+        state.jobstart_calls[1].opts.on_exit(77, 2)
+        assert.same({ origin = "tab-restart", code = 2 }, sessions_calls[1][3])
+      end)
+
+      it("tells on_exit after it was ready", function()
+        local session = with_options({ "--verbose" }, "claude")
+        server_opts.on_post("hook", "{}")
+        sessions_calls = {}
+        state.jobstart_calls[1].opts.on_exit(77, 0)
+        assert.equals(1, #sessions_calls)
+        assert.equals("on_exit", sessions_calls[1][1])
+        assert.equals(session, sessions_calls[1][2])
+      end)
+
+      it("tells on_exit for a session without options", function()
+        local session = started()
+        state.jobstart_calls[1].opts.on_exit(77, 1)
+        assert.equals("on_exit", sessions_calls[1][1])
+        assert.is_nil(session.watch)
+      end)
+
+      it("tells nothing when the session is closing", function()
+        local session = with_options({ "--verbose" }, "claude")
+        stub(vim, "wait", function()
+          return true
+        end)
+        session_module.close(session)
+        sessions_calls = {}
+        state.jobstart_calls[1].opts.on_exit(77, 1)
+        assert.same({}, sessions_calls)
+      end)
+    end)
+  end)
+
+  describe("output_tail", function()
+    -- The last bytes of the on_stdout of the measured starts (spec section 11), as they came.
+    local M9 =
+      "error: option '--autocompact <auto|tokens>' argument '5' is invalid. It must be 'auto', or at least 100k (e.g. 500k, 200000, or 200 as shorthand)\r\n\x1b[?25h"
+    local M11 =
+      "m\x1b[?2026$p\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[16t\x1b[?1016$p\x1b[c\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[1D\x1b[4B\x1b[?1004l\x1b[>4m\x1b[<u\x1b[?2031l\x1b[?2004l\x1b(B\x0f\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[?25h\x1b7\x1b[r\x1b8\x1b]0;\x07\r\nClaude Code didn't start because this folder isn't trusted.\r\nRun claude again and choose Yes, or run it in another folder.\r\n\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b(B\x0f\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[>4m\x1b[?1004l\x1b[?2031l\x1b[?2004l\x1b[?7h\x1b[<u\x1b[?25h\x1b7\x1b[r\x1b8\x1b]0;\x07"
+    local M12 =
+      "y\x07https://code.claude.com/docs/en/security\x1b]8;;\x07\r\r\n\r\r\n\x1b[3G\x1b[38;5;153m\xe2\x9d\xaf\x1b[5GNo,\x1b[9Gexit\x1b[39m\r\r\n\x1b[5GYes,\x1b[10GI\x1b[12Gaccept\r\r\n\r\r\n\x1b[3G\x1b[38;5;246m\x1b[3mEnter\x1b[9Gto\x1b[12Gconfirm\x1b[20G\xc2\xb7\x1b[22GEsc\x1b[26Gto\x1b[29Gcancel\x1b[23m\x1b[39m\r\r\n\x1b[2C\x1b[4A\x1b[>0q\x1b[?u\x1b]7501;?\x07\x1b[c\x1b[<u\x1b[>5u\x1b[>4;2m\x1b[?2026$p\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[16t\x1b[?1016$p\x1b[c\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[2D\x1b[4B\x1b[?1004l\x1b[>4m\x1b[<u\x1b[?2031l\x1b[?2004l\x1b(B\x0f\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?7h\x1b[?25h\x1b7\x1b[r\x1b8\x1b]0;\x07"
+
+    it("gives the whole message of an error with no TUI (M9)", function()
+      assert.equals(
+        "error: option '--autocompact <auto|tokens>' argument '5' is invalid. It must be 'auto', or at least 100k (e.g. 500k, 200000, or 200 as shorthand)",
+        session_module.output_tail(M9)
+      )
+    end)
+
+    it("gives the two lines of the trust dialog exit (M11)", function()
+      assert.equals(
+        "Claude Code didn't start because this folder isn't trusted. Run claude again and choose Yes, or run it in another folder.",
+        session_module.output_tail(M11)
+      )
+    end)
+
+    it("gives nil for the bypassPermissions dialog exit (M12)", function()
+      assert.is_nil(session_module.output_tail(M12))
+    end)
+
+    it("keeps plain text as it is", function()
+      assert.equals("hello", session_module.output_tail("hello"))
+    end)
+
+    it("gives nil for nothing, a non-string and only sequences", function()
+      assert.is_nil(session_module.output_tail(nil))
+      assert.is_nil(session_module.output_tail(""))
+      assert.is_nil(session_module.output_tail("\x1b[?25h\x1b]0;title\x07\x1b[31m\x1b[0m\r\n"))
+    end)
+
+    it("keeps the last 3 lines, trimmed and without empty ones", function()
+      assert.equals("c d e", session_module.output_tail("a\n\n  b  \r\nc\n\nd\ne\n"))
+    end)
+
+    it("restarts the line at a lone carriage return", function()
+      assert.equals("new", session_module.output_tail("old text\rnew"))
+      assert.equals("progress 100%", session_module.output_tail("progress 10%\rprogress 100%"))
+    end)
+
+    it("keeps the line when the carriage return is not followed by text", function()
+      assert.equals("hello world", session_module.output_tail("hello world\r\r\n"))
+      assert.equals("hello world", session_module.output_tail("hello world\r"))
+      assert.equals("hello world", session_module.output_tail("hello world\r\x1b[?25h"))
+    end)
+
+    it("drops OSC sequences ended by BEL or by ST, and DCS", function()
+      assert.equals("ab", session_module.output_tail("a\x1b]0;t\x07\x1b]8;;u\x1b\\\x1bPq\x1b\\b"))
+    end)
+
+    it("keeps only what follows the last cursor-moving or erasing sequence", function()
+      assert.equals("after", session_module.output_tail("before\x1b[2Jmid\x1b[3;4Hafter"))
+      assert.equals("before after", session_module.output_tail("before\x1b[r after"))
+    end)
+
+    it("keeps the last 300 characters with ... in front", function()
+      local text = session_module.output_tail(string.rep("x", 250) .. "\n" .. string.rep("y", 250))
+      assert.equals(303, #text)
+      assert.equals("..." .. string.rep("x", 49) .. " " .. string.rep("y", 250), text)
+    end)
+
+    it("counts characters, not bytes, and never splits a multibyte sequence", function()
+      local under = string.rep("é", 300)
+      assert.equals(under, session_module.output_tail(under))
+
+      assert.equals("..." .. string.rep("é", 300), session_module.output_tail("ab" .. string.rep("é", 300)))
+
+      local mixed = string.rep("x", 10) .. string.rep("😀", 295)
+      assert.equals("..." .. string.rep("x", 5) .. string.rep("😀", 295), session_module.output_tail(mixed))
     end)
   end)
 end)
