@@ -8,6 +8,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
 ### Added
 
 - `:Claudinho new [options]`: opens a tab with `claude` options, for that tab only (`:Claudinho new --model sonnet --effort medium --permission-mode plan`). The options are validated against the interpreted `<terminal_cmd> --help` (read once per session, 2 s at most): unknown options, stray words, a missing value and values outside the choices are refused with an error and no tab. Options that resume, print, leave the terminal, replace the plugin's settings or connection, or exit (`--resume`, `--continue`, `--print`, `--settings`, `--ide`, `--bare`, `--help`, ...) are always refused with their reason. An option of `new` beats the same one in `terminal_cmd` on that tab, and a repeated single-value option keeps the last one. Without a readable `--help` only the reserved options and the value of `--model`, `--effort` and `--permission-mode` are checked, with an info notice once per session.
@@ -135,7 +137,8 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 - `diff_opts.auto_close_on_accept` and `diff_opts.show_diff_stats`: they had no effect.
 - `queue_timeout`: it had no effect.
 
-[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/pedrohrb7/claudinho.nvim/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.4.0
 [0.3.2]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.2
 [0.3.1]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.1
 [0.3.0]: https://github.com/pedrohrb7/claudinho.nvim/releases/tag/v0.3.0
