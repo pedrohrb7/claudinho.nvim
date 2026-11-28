@@ -161,25 +161,31 @@ Mode: no `--step` (pause only on blockers, scope requests, user tasks and questi
   - Correction to Task 1: the baseline "85 files" for integration is the runner's aggregate count, not the file count; the runner executes 46 spec files (45 before `new_options_spec`).
 - **Before / after** (against Task 1, `HEAD` `1978a5b`):
 
-| Item | Task 1 | Now | Difference |
-| --- | --- | --- | --- |
-| check | 0 warnings, 232 files | 0 warnings, 237 files | +5 files (2 modules, 2 unit specs, 1 integration spec) |
-| unit successes | 2419 | 2597 (+1 after the provenance fix) | +178 new or changed cases in the touched specs |
-| unit failures / errors | 0 / 0 | 0 / 0 after the fix | none |
-| unit pending | 43 | 44 | +1: `new_options_spec` is pending under busted (needs a real Neovim) |
-| unit time | 720.5 s | 711.1 s | -9.4 s (noise) |
-| integration 0.12.3 | 755 passed | 773 passed | +18: `new_options_spec` |
-| integration 0.12.0 | not measured | 773 passed | new measurement |
-| coverage total | 90.08% (8136 / 896) | 90.17% (8867 / 967) | +0.09: the two new modules are well covered |
-| `commands` | 86.26 | 86.98 | +0.72: new `new` and completion cases |
-| `health` | 98.92 | 100.00 | +1.08: `check_help` cases |
-| `session` | 99.70 | 99.35 | -0.35: new watch code; a few defensive branches (watch already gone) not reached in unit |
-| `sessions` | 98.83 | 98.92 | +0.09 |
-| `claude_help` (new) | - | 96.18 | |
-| `new_args` (new) | - | 99.64 | |
+| Item                   | Task 1                | Now                                | Difference                                                                               |
+| ---------------------- | --------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| check                  | 0 warnings, 232 files | 0 warnings, 237 files              | +5 files (2 modules, 2 unit specs, 1 integration spec)                                   |
+| unit successes         | 2419                  | 2597 (+1 after the provenance fix) | +178 new or changed cases in the touched specs                                           |
+| unit failures / errors | 0 / 0                 | 0 / 0 after the fix                | none                                                                                     |
+| unit pending           | 43                    | 44                                 | +1: `new_options_spec` is pending under busted (needs a real Neovim)                     |
+| unit time              | 720.5 s               | 711.1 s                            | -9.4 s (noise)                                                                           |
+| integration 0.12.3     | 755 passed            | 773 passed                         | +18: `new_options_spec`                                                                  |
+| integration 0.12.0     | not measured          | 773 passed                         | new measurement                                                                          |
+| coverage total         | 90.08% (8136 / 896)   | 90.17% (8867 / 967)                | +0.09: the two new modules are well covered                                              |
+| `commands`             | 86.26                 | 86.98                              | +0.72: new `new` and completion cases                                                    |
+| `health`               | 98.92                 | 100.00                             | +1.08: `check_help` cases                                                                |
+| `session`              | 99.70                 | 99.35                              | -0.35: new watch code; a few defensive branches (watch already gone) not reached in unit |
+| `sessions`             | 98.83                 | 98.92                              | +0.09                                                                                    |
+| `claude_help` (new)    | -                     | 96.18                              |                                                                                          |
+| `new_args` (new)       | -                     | 99.64                              |                                                                                          |
 
-  All other files are identical to Task 1. The luacov report also lists `claude_help.lua` a second time, at 61.15% (96 lines); the absolute-path row is the one used (sent to the backlog).
+All other files are identical to Task 1. The luacov report also lists `claude_help.lua` a second time, at 61.15% (96 lines); the absolute-path row is the one used (sent to the backlog).
+
 - **Timings** (headless nvim 0.12.3): `claude_help.parse` over the 2.1.332 fixture 1.339 ms average over 100 runs (target under 5 ms, met); one real `claude --help` read through `claude_help.get('claude')` 156 ms (143 ms on a first run), state ok, 66 options.
 - **`claude --version`:** 2.1.332, the version of the spec and the fixture; no extra measurement needed.
 - **Criteria commands:** no shell on the new path (`vim.system` in `claude_help.lua` and `jobstart` in `session.lua` both take an argv list); no disk write in `claude_help.lua` or `new_args.lua`; no em dash in the files of this feature (one pre-existing in `tests/unit/send_complete_event_spec.lua:7`, untouched, sent to the backlog).
 - **Pending:** the manual run-through (spec, Verification, steps 1 to 14), done by the user; its results go in this block's follow-up. `git status docs/backlog` will show the entries of this run (out-of-scope, pre-existing).
+- **Follow-up 2026-11-28:** the user authorized the commit and the release without reporting the results of the manual run-through (spec, Verification, steps 1 to 14); no step result is recorded here. Task 11 is closed on the automated gate and measurements above.
+
+### Task 12 - Release 0.4.0
+
+- Feature work committed on `develop` (`0d3b62b`, user authorization 2026-11-28), `main` fast-forwarded to it; plan and spec set to `Implemented` and the Index updated in the same closing commit; then `mise run release minor` (0.4.0, tag `v0.4.0`). No push: left to the user.

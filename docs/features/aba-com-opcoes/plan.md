@@ -1,7 +1,7 @@
 # Aba com opções: `:Claudinho new` com as opções do `claude`
 
 - **Date:** 2026-11-19
-- **Status:** Approved
+- **Status:** Implemented
 - **Spec:** [spec.md](spec.md)
 - **Decisões do usuário (2026-11-19):** abrir uma aba já configurada (`:Claudinho new --model sonnet --effort medium --permission-mode plan`), com completion; aceitar só as opções válidas, como o `claude` no terminal (regras 1 a 16); uma opção dada no `new` vence a mesma opção do `terminal_cmd` só naquela aba, e o plugin tira a repetida do comando (regra 5); `tab-restart` mantém as opções da abertura (regras 30 a 35); `bypassPermissions` e `dontAsk` abrem sem confirmação, com um aviso (regras 25 a 29). Perfis nomeados ficam para uma feature seguinte.
 - **Revisão 2026-11-19:** o usuário decidiu as três perguntas abertas, todas como recomendado: o `tab-restart` reaplica as opções da abertura mesmo depois de uma troca na TUI (regra 32); `--effort` desconhecido é recusado antes da aba (regra 13); sem prompt inicial nem palavras soltas no `new` (regra 4). Confirmado também: só o `new` ganha opções; `toggle`, `open`, `focus` e `select-model` não mudam (regras 35 a 37).

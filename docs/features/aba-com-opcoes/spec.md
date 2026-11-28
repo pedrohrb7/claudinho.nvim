@@ -1,7 +1,7 @@
 # Aba com opções: `:Claudinho new` com as opções do `claude` - spec técnica
 
 - **Date:** 2026-11-27
-- **Status:** In progress
+- **Status:** Implemented
 - **Plan:** [plan.md](plan.md)
 - **Implementation log:** [log.md](log.md)
 - **Addendum 2026-11-27:** decisões do usuário durante a implementação: na validação reduzida, o valor de `--permission-mode` não é conferido (só o valor ausente) e uma palavra de um traço com nome de mais de 2 caracteres é recusada como desconhecida; `strip` tira de uma opção `list` na forma `=` também as palavras seguintes; o texto do aviso de `--help` ilegível e do conselho do `:checkhealth` passa a dizer "that ... have a value"; `previous_active` guarda a sessão, não o número. Muda as seções 2.2, 3.1, 4, 7 e 8 e o Testing; nenhuma task reabre. Ver [Addendum](#addendum-2026-11-27-decisões-da-implementação).
@@ -546,7 +546,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** nenhum arquivo do repo (resultados no `log.md`)
 - **Depends on:** Task 7, Task 9, Task 10
 - **Done when:** `all` verde; `integration` verde no 0.12.3 e no 0.12.0 (sob demanda), com o plenary no SHA do CI; o log tem a tabela antes/depois (testes, cobertura total e por arquivo) explicando cada diferença, o tempo de `claude_help.parse` sobre a fixture (alvo: menos de 5 ms) e o tempo da leitura do `--help` no Neovim; `claude --version` da entrega registrado e, se for outro que 2.1.332, as medições M5, M6, M9, M13 refeitas e a fixture da versão acrescentada; o usuário fez o roteiro manual e o resultado de cada passo está no log; `git status docs/backlog` sem entrada nova
-- **Status:** pending
+- **Status:** done
 
 ### Task 12 - Fechamento: release 0.4.0
 
@@ -554,7 +554,7 @@ Stacks fora da lista do template, como nas features anteriores: `test-runner` pa
 - **Files:** `docs/features/aba-com-opcoes/plan.md`, `docs/features/aba-com-opcoes/spec.md`, `docs/features/README.md`, `VERSION`, `CHANGELOG.md`
 - **Depends on:** Task 11
 - **Done when:** o trabalho da feature está commitado no `main` com autorização do usuário; plano e spec em `Implemented` e o Index atualizado, também commitados; `mise run release minor --dry-run` mostra `0.4.0`; `mise run release minor` gravou `0.4.0`, fez o commit `chore(release): 0.4.0` e criou a tag local `v0.4.0`; o push fica com o usuário
-- **Status:** pending
+- **Status:** done
 
 ## Verification
 
