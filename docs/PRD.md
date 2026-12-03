@@ -92,16 +92,17 @@ Regra pros adapters: cada um tem uma implementação nativa e uma interface pequ
 
 As fases são áreas do plugin, entregues como features em sequência, sem datas fixas. Cada feature só fecha quando o plugin está em uso na sua config. A numeração das fases é estável e é a que os planos citam.
 
-| Ordem | Feature                                                 | Fases                                                              |
-| ----- | ------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1     | [Fork limpo](features/fork-limpo/plan.md)               | 0                                                                  |
-| 2     | [UI base](features/base-ui/plan.md)                     | 1, 5 e parte da 3                                                  |
-| 3     | [Status interativo](features/status-interativo/plan.md) | parte da 3 (modo ao vivo) e parte da 4 (cliques no status)         |
-| 4     | [Aba com opções](features/aba-com-opcoes/plan.md)       | parte da 5 (`:Claudinho new` com opções do `claude`)               |
-| 5     | [Perfis de aba](features/perfis-de-aba/plan.md)         | parte da 5 (perfis nomeados no `setup`, `:Claudinho new <perfil>`) |
-| 6     | Diff                                                    | 2                                                                  |
-| 7     | Painel de informações                                   | resto da 3                                                         |
-| 8     | Envio de contexto e mouse                               | resto da 4                                                         |
+| Ordem | Feature                                                   | Fases                                                              |
+| ----- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| 1     | [Fork limpo](features/fork-limpo/plan.md)                 | 0                                                                  |
+| 2     | [UI base](features/base-ui/plan.md)                       | 1, 5 e parte da 3                                                  |
+| 3     | [Status interativo](features/status-interativo/plan.md)   | parte da 3 (modo ao vivo) e parte da 4 (cliques no status)         |
+| 4     | [Aba com opções](features/aba-com-opcoes/plan.md)         | parte da 5 (`:Claudinho new` com opções do `claude`)               |
+| 5     | [Contexto no status](features/contexto-no-status/plan.md) | parte da 3 (janela de contexto, tamanho e uso, na statusline)      |
+| 6     | [Perfis de aba](features/perfis-de-aba/plan.md)           | parte da 5 (perfis nomeados no `setup`, `:Claudinho new <perfil>`) |
+| 7     | Diff                                                      | 2                                                                  |
+| 8     | Painel de informações                                     | resto da 3                                                         |
+| 9     | Envio de contexto e mouse                                 | resto da 4                                                         |
 
 O status de cada plano e spec fica no Index de `docs/features/README.md`.
 
@@ -123,20 +124,22 @@ Parte da Fase 3 (modo atualizado ao vivo, lido do rodapé da TUI) e parte da Fas
 
 Parte da Fase 5 (abrir uma aba já configurada, `:Claudinho new --model sonnet --effort medium --permission-mode plan`, com completion e as opções mantidas no `tab-restart`): plano da Aba com opções.
 
+Parte da Fase 3 (tamanho máximo e uso da janela de contexto da aba ativa, `ctx 84k/200k (42%)`, à direita da statusline da janela do Claude, antes dos limites de uso): plano do Contexto no status.
+
 Parte da Fase 5 (perfis nomeados no `setup`, `:Claudinho new review`, combináveis com as opções do `new` e mantidos no `tab-restart`): plano dos Perfis de aba.
 
 ## Áreas de UX
 
 Cada área vira uma feature em `docs/features/<slug>/`, com plano (`planner`) e spec (`specker`) a partir de `docs/features/_template/`. A tabela abaixo é o ponto de partida dos planos que faltam: as perguntas que eles precisam responder e as ideias que já surgiram.
 
-| Área                  | Fase | Feature                   | Perguntas a responder                                                                      | Ideias iniciais                                                                                                                                                                          |
-| --------------------- | ---- | ------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Janela do terminal    | 1    | UI base                   | Respondidas no plano da UI base                                                            | Layouts `right`, `bottom`, `float` e `tab`; abas de sessão na winbar; esconder sem matar o processo                                                                                      |
-| Diff                  | 2    | Diff                      | Onde abre? Como aceitar e rejeitar? Dá pra aceitar parte? Como ver vários diffs pendentes? | Winbar com `[Accept] [Reject] [Next hunk]` clicáveis; aceite por hunk revertendo hunks no buffer da proposta; fila de diffs pendentes                                                    |
-| Painel de informações | 3    | UI base (status) + Painel | Que informações ficam sempre visíveis? Onde (winbar, statusline, painel lateral, float)?   | Estado (ocioso, pensando, rodando tool, esperando permissão), custo, % de contexto, arquivos editados clicáveis, aviso quando o Claude para; modelo, esforço e modo já entram na UI base |
-| Envio de contexto     | 4    | Envio de contexto e mouse | Como mandar seleção, arquivo, pasta, diagnóstico? Que feedback aparece?                    | Um comando de envio que entende o contexto (visual, explorer, picker); confirmação visível do que foi enviado                                                                            |
-| Mouse                 | 4    | Envio de contexto e mouse | Que ações merecem clique? Botão direito? Arrastar?                                         | Menu `PopUp` com "Send to Claude"; regiões clicáveis na winbar e statusline (`%@Func@`); clique nos itens do painel via `getmousepos()`                                                  |
-| Comandos e atalhos    | 5    | UI base                   | Respondidas no plano da UI base                                                            | `:Claudinho` com subcomandos e completion; nenhum atalho global imposto, um preset opcional                                                                                              |
+| Área                  | Fase | Feature                   | Perguntas a responder                                                                      | Ideias iniciais                                                                                                                                                                                                        |
+| --------------------- | ---- | ------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Janela do terminal    | 1    | UI base                   | Respondidas no plano da UI base                                                            | Layouts `right`, `bottom`, `float` e `tab`; abas de sessão na winbar; esconder sem matar o processo                                                                                                                    |
+| Diff                  | 2    | Diff                      | Onde abre? Como aceitar e rejeitar? Dá pra aceitar parte? Como ver vários diffs pendentes? | Winbar com `[Accept] [Reject] [Next hunk]` clicáveis; aceite por hunk revertendo hunks no buffer da proposta; fila de diffs pendentes                                                                                  |
+| Painel de informações | 3    | UI base (status) + Painel | Que informações ficam sempre visíveis? Onde (winbar, statusline, painel lateral, float)?   | Estado (ocioso, pensando, rodando tool, esperando permissão), custo, arquivos editados clicáveis, aviso quando o Claude para; modelo, esforço e modo já entram na UI base; a % de contexto entra no Contexto no status |
+| Envio de contexto     | 4    | Envio de contexto e mouse | Como mandar seleção, arquivo, pasta, diagnóstico? Que feedback aparece?                    | Um comando de envio que entende o contexto (visual, explorer, picker); confirmação visível do que foi enviado                                                                                                          |
+| Mouse                 | 4    | Envio de contexto e mouse | Que ações merecem clique? Botão direito? Arrastar?                                         | Menu `PopUp` com "Send to Claude"; regiões clicáveis na winbar e statusline (`%@Func@`); clique nos itens do painel via `getmousepos()`                                                                                |
+| Comandos e atalhos    | 5    | UI base                   | Respondidas no plano da UI base                                                            | `:Claudinho` com subcomandos e completion; nenhum atalho global imposto, um preset opcional                                                                                                                            |
 
 ## Primeiros passos na sua máquina
 
