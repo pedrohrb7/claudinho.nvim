@@ -33,3 +33,8 @@ Not diagnosed yet.
 ## Fix
 
 Not diagnosed yet.
+
+## Seen again
+
+- 2026-12-03 - agent run: contexto-no-status, Task 1 (baseline) and Task 8 (gate), test-runner. Pre-existing, not caused by the feature. O relatório (`luacov -r default` depois de `mise run test`) traz uma linha com caminho absoluto (~96%) e outra com o caminho relativo `lua/claudinho/claude_help.lua` (61.15%, 96 linhas, 61 perdidas). `scripts/coverage-summary.sh` sinaliza esse caso como erro; a linha duplicada precisa ser excluída à mão dos totais.
+- Causa provável (leitura do código, não reproduzida): `tests/unit/commands_spec.lua:82` carrega o módulo com `dofile("lua/claudinho/claude_help.lua")`, caminho relativo, e o luacov trata essa grafia como outro arquivo. Isso contradiz a hipótese dos dois checkouts (`/mnt/data` e `/home/phrb`); falta confirmar.

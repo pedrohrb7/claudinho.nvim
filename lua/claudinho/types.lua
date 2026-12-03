@@ -142,7 +142,7 @@
 ---@field token string|nil
 ---@field lock_port integer|nil
 ---@field settings_path string|nil
----@field data { session_id?: string, model?: string, effort?: string, mode?: string }
+---@field data { session_id?: string, model?: string, effort?: string, mode?: string, context?: ClaudinhoContext }
 ---@field vim_mode string|nil        -- vim.mode of the last status line JSON ("INSERT", "NORMAL"); nil when Claude's vim mode is off
 ---@field screen_gen integer|nil     -- counts the status line POSTs; a delayed screen reading acts only if its gen is current
 ---@field title string|nil           -- clean_title of b:term_title
@@ -182,6 +182,12 @@
 ---@class ClaudinhoRateLimits
 ---@field five_hour ClaudinhoUsageWindow|nil
 ---@field seven_day ClaudinhoUsageWindow|nil
+
+-- Context window read from the status line JSON (lua/claudinho/sources/session_data.lua)
+---@class ClaudinhoContext
+---@field tokens number|nil `context_window.total_input_tokens`
+---@field size number|nil `context_window.context_window_size`
+---@field percent number|nil `context_window.used_percentage`, as it came (not rounded, may be above 100)
 
 -- Screen of the Claude Code TUI (lua/claudinho/sources/tui_screen.lua)
 ---@class ClaudinhoScreen

@@ -1,7 +1,7 @@
 ---@brief [[
 --- Text of the status line of the Claude window: model, effort and permission mode of the active tab on the left (each
---- one a click region), the usage limits of the account on the right. Pure: the data, the usage value, the width and
---- the clock come as arguments; only `render` reads the editor.
+--- one a click region), the context window of the tab and the usage limits of the account on the right. Pure: the data,
+--- the usage value, the width and the clock come as arguments; only `render` reads the editor.
 ---@brief ]]
 ---@module 'claudinho.ui.status'
 local M = {}
@@ -21,6 +21,9 @@ M.MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 
 ---Usage highlight groups and the theme groups they link to (never a fixed color).
 M.HIGHLIGHTS = { ClaudinhoUsageWarn = "DiagnosticWarn", ClaudinhoUsageError = "DiagnosticError" }
+
+---Label of the context item.
+M.CONTEXT_LABEL = "ctx"
 
 local USAGE_LABELS = { five_hour = "5h", seven_day = "7d" }
 local USAGE_ORDER = { "five_hour", "seven_day" }
@@ -47,7 +50,7 @@ end
 ---@field id integer 1 model, 2 effort, 3 mode
 ---@field text string
 
----@class ClaudinhoUsageItem
+---@class ClaudinhoRightItem
 ---@field text string
 ---@field level string|nil Highlight group
 
@@ -129,12 +132,57 @@ function M.format_reset(resets_at, now)
   return string.format("%s %d %s", M.MONTHS[r.month], r.day, clock)
 end
 
+---Token count as shown: rounded half up, `k` from 1000, `M` from 999500 with one decimal when it is not a whole number.
+---Integer arithmetic and `%d` only, so the separator is always the dot, whatever the locale.
+---@param n number
+---@return string
+function M.format_tokens(n)
+  local r = math.floor(n + 0.5)
+  if r < 1000 then
+    return string.format("%d", r)
+  elseif r < 999500 then
+    return string.format("%dk", math.floor((r + 500) / 1000))
+  end
+  local t = math.floor((r + 50000) / 100000)
+  if t % 10 == 0 then
+    return string.format("%dM", t / 10)
+  end
+  return string.format("%d.%dM", math.floor(t / 10), t % 10)
+end
+
+---Context item of the right side, nil when there is nothing to show. Nothing is computed or checked: the values are
+---shown as they came.
+---@param context ClaudinhoContext|nil
+---@param compact boolean Percentage only, when there is one
+---@return ClaudinhoRightItem|nil
+function M.context_item(context, compact)
+  if type(context) ~= "table" then
+    return nil
+  end
+  local size, tokens, percent = context.size, context.tokens, context.percent
+  local has_size, has_pct = type(size) == "number", type(percent) == "number"
+  local label = M.CONTEXT_LABEL
+  if has_pct then
+    local pct = M.percent(percent)
+    local text
+    if has_size and not compact and type(tokens) == "number" then
+      text = string.format("%s %s/%s (%d%%)", label, M.format_tokens(tokens), M.format_tokens(size), pct)
+    else
+      text = string.format("%s %d%%", label, pct)
+    end
+    return { text = text, level = M.level(pct) }
+  elseif has_size then
+    return { text = string.format("%s %s", label, M.format_tokens(size)) }
+  end
+  return nil
+end
+
 ---Usage items in the order 5h, 7d.
 ---@param usage ClaudinhoUsageValue|nil
 ---@param now number
 ---@param with_reset boolean
 ---@param only_first boolean|nil Keep just the first present item
----@return ClaudinhoUsageItem[]
+---@return ClaudinhoRightItem[]
 local function usage_items(usage, now, with_reset, only_first)
   local items = {}
   for _, key in ipairs(USAGE_ORDER) do
@@ -155,20 +203,40 @@ local function usage_items(usage, now, with_reset, only_first)
   return items
 end
 
----Right side that fits: both items with the times, both without, only the first, nothing. The left side has priority
----and is never cut for the usage.
+---Items of a right-side variant: the context item (when there is one) in front of the usage items.
+---@param context_item ClaudinhoRightItem|nil
+---@param items ClaudinhoRightItem[]
+---@return ClaudinhoRightItem[]
+local function with_context(context_item, items)
+  local out = {}
+  if context_item then
+    out[1] = context_item
+  end
+  for _, item in ipairs(items) do
+    out[#out + 1] = item
+  end
+  return out
+end
+
+---Right side that fits, the first non-empty variant of: context and usage with the times, both without the times, the
+---compact context and the usage, the compact context and the first usage item, the compact context, nothing. Steps
+---without effect repeat the previous one. The left side has priority and is never cut for the right.
 ---@param left_width integer Display width of the left side, 0 when empty
+---@param context ClaudinhoContext|nil
 ---@param usage ClaudinhoUsageValue|nil
 ---@param width integer|nil Width of the status line; nil means no limit
 ---@param now number|nil Epoch seconds, default `os.time()`
----@return ClaudinhoUsageItem[]
-function M.layout(left_width, usage, width, now)
+---@return ClaudinhoRightItem[]
+function M.layout(left_width, context, usage, width, now)
   now = now or os.time()
   width = width or math.huge
+  local full, compact = M.context_item(context, false), M.context_item(context, true)
   local variants = {
-    usage_items(usage, now, true),
-    usage_items(usage, now, false),
-    usage_items(usage, now, false, true),
+    with_context(full, usage_items(usage, now, true)),
+    with_context(full, usage_items(usage, now, false)),
+    with_context(compact, usage_items(usage, now, false)),
+    with_context(compact, usage_items(usage, now, false, true)),
+    with_context(compact, {}),
   }
   for _, items in ipairs(variants) do
     if #items > 0 then
@@ -229,10 +297,10 @@ function M.band(win)
   return { pad = pad, width = width, columns = columns }
 end
 
----Final statusline text: the left items (one click region each), the usage items (colored, no region). Without a
+---Final statusline text: the left items (one click region each), the context and usage items (colored, no region). Without a
 ---band, `%=` separates them within `width`. With a band, the text is spaces, `%<`, the left items, spaces, the usage
 ---and spaces, so that the content fills only the columns of the band (and `width` is ignored).
----@param data { model: string|nil, effort: string|nil, mode: string|nil }|nil
+---@param data { model: string|nil, effort: string|nil, mode: string|nil, context: ClaudinhoContext|nil }|nil
 ---@param usage ClaudinhoUsageValue|nil
 ---@param width integer|nil
 ---@param now number|nil
@@ -241,7 +309,7 @@ end
 function M.build(data, usage, width, now, band)
   local left = M.items(data)
   local left_w = vim.fn.strdisplaywidth(plain(left))
-  local right = M.layout(left_w, usage, band and band.width or width, now)
+  local right = M.layout(left_w, data and data.context, usage, band and band.width or width, now)
   local left_parts = {}
   for i, item in ipairs(left) do
     left_parts[i] = string.format("%%%d@v:lua.%s@%s%%X", item.id, M.CLICK_FUNC, escape(item.text))

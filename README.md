@@ -119,7 +119,7 @@ A winbar da janela é a barra de abas, em todos os layouts: `<n> <título>` para
 - `[exited]`: o processo da aba terminou. A aba continua na barra com a saída final visível, e nenhuma aba fecha sozinha. Use `:Claudinho tab-restart <n>` para reabri-la ou `:Claudinho tab-close <n>` para tirá-la.
 - Grupos de destaque (só definem o padrão, então você pode sobrescrevê-los): `ClaudinhoTabActive` (liga a `TabLineSel`), `ClaudinhoTab` (`TabLine`), `ClaudinhoTabMark` (`WarningMsg`), `ClaudinhoTabExited` (`Comment`), `ClaudinhoTabNew` (`TabLine`) e `ClaudinhoTabFill` (`TabLineFill`).
 
-A statusline da janela mostra o status da aba ativa, desenhado pelo Neovim: modelo com versão, esforço e modo, separados por `·` (por exemplo `Opus 5.5 · high · plan`), e, na ponta direita, os limites de uso da conta (veja [Limites de uso](#limites-de-uso)). Um item sem dado fica fora; sem nenhum dado, a statusline fica vazia. A TUI do Claude não repete o status. Os três itens da esquerda respondem a clique (veja [Cliques](#cliques-na-statusline)).
+A statusline da janela mostra o status da aba ativa, desenhado pelo Neovim: modelo com versão, esforço e modo, separados por `·` (por exemplo `Opus 5.5 · high · plan`), e, na ponta direita, o contexto da aba ativa (veja [Contexto](#contexto)) e os limites de uso da conta (veja [Limites de uso](#limites-de-uso)). Um item sem dado fica fora; sem nenhum dado, a statusline fica vazia. A TUI do Claude não repete o status. Os três itens da esquerda respondem a clique (veja [Cliques](#cliques-na-statusline)).
 
 | Item    | De onde vem                                                                                                                                                                                                                                                                                                                                  |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -129,7 +129,7 @@ A statusline da janela mostra o status da aba ativa, desenhado pelo Neovim: mode
 
 ### Cliques na statusline
 
-O botão esquerdo nos três itens da esquerda age sobre a aba ativa; o direito e o do meio não fazem nada, e os itens de uso não são clicáveis. Como a statusline só aparece quando o `laststatus` a mostra, o clique vale só então. Com `laststatus=3` e o foco na janela do Claude, o status ocupa só as colunas dessa janela: modelo, esforço e modo na borda esquerda dela, o uso na borda direita, e o resto da linha global fica em branco. Um clique na parte em branco não faz nada (e tira o modo terminal, como qualquer clique fora de uma região).
+O botão esquerdo nos três itens da esquerda age sobre a aba ativa; o direito e o do meio não fazem nada, e os itens de contexto e de uso não são clicáveis. Como a statusline só aparece quando o `laststatus` a mostra, o clique vale só então. Com `laststatus=3` e o foco na janela do Claude, o status ocupa só as colunas dessa janela: modelo, esforço e modo na borda esquerda dela, o uso na borda direita, e o resto da linha global fica em branco. Um clique na parte em branco não faz nada (e tira o modo terminal, como qualquer clique fora de uma região).
 
 | Item    | O que o clique faz                                                                                                     |
 | ------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -139,9 +139,32 @@ O botão esquerdo nos três itens da esquerda age sobre a aba ativa; o direito e
 
 O clique tira o Neovim do modo terminal. O plugin devolve o modo depois da ação: sempre no clique no modo, e nos outros dois quando a ação não abriu a escolha nem enviou o `/effort` (por exemplo, quando a guarda recusou). Os três cliques passam pela [guarda](#a-guarda-das-teclas) e mostram a mesma resposta dos subcomandos.
 
+### Contexto
+
+Antes dos limites de uso, a ponta direita mostra o contexto da aba ativa, no formato `ctx 84k/200k (42%)`: os tokens usados, o tamanho da janela de contexto e a porcentagem usada. O plugin só mostra o que o Claude informa; ele não calcula nem confere nada. Os números vêm do JSON da statusline do Claude:
+
+| Parte       | Campo do JSON                                                                          |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Usado       | `context_window.total_input_tokens`                                                    |
+| Máximo      | `context_window.context_window_size`                                                   |
+| Porcentagem | `context_window.used_percentage`, arredondada ao inteiro mais próximo (meio para cima) |
+
+Usado e máximo saem abreviados, sempre com o ponto como separador decimal, qualquer que seja o locale:
+
+| Tokens             | Formato                                | Exemplos                                                   |
+| ------------------ | -------------------------------------- | ---------------------------------------------------------- |
+| Menos de 1.000     | O número inteiro                       | `0`, `532`, `999`                                          |
+| De 1.000 a 999.499 | Milhares arredondados ao inteiro e `k` | `1000` vira `1k`, `84500` vira `85k`, `200000` vira `200k` |
+| 999.500 ou mais    | Milhões com uma casa e `M`, sem `.0`   | `1000000` vira `1M`, `1050000` vira `1.1M`                 |
+
+- **Antes da primeira resposta.** O Claude ainda não informa a porcentagem, então o item mostra só o tamanho da janela: `ctx 1M` ou `ctx 200k`. O mesmo vale logo depois de um `/compact`, até a próxima resposta. Quando a porcentagem chega, o formato é sempre o completo, inclusive `ctx 0/200k (0%)`. Com o Claude Code 2.1.335, as abas de Opus, Sonnet e Haiku 5.5 começam com janela de 1M, então uma aba nova mostra `ctx 1M`; `claude-sonnet-4-5` e `claude-haiku-4-5` informam 200k (`:Claudinho new --model claude-haiku-4-5`).
+- **Por aba.** O contexto é da sessão, não da conta: cada aba guarda o seu, e trocar de aba troca o item. Os limites de uso continuam sendo um valor só para todas as abas. Uma aba encerrada ou reiniciada mantém o último contexto até o primeiro dado do processo novo; uma aba nova começa sem o item. O valor fica só em memória.
+- **Cores.** Os mesmos grupos e limites dos [limites de uso](#limites-de-uso): do `80%` em diante, `ClaudinhoUsageWarn`; do `95%` em diante, `ClaudinhoUsageError`, sobre a porcentagem já arredondada e sobre o item inteiro (sem o separador). Quem sobrescreve os grupos muda também a cor do contexto. Sem porcentagem (`ctx 200k`), o item fica na cor normal.
+- **Sem clique.** O item de contexto não é clicável.
+
 ### Limites de uso
 
-Na ponta direita da statusline ficam os limites da conta, no formato `5h 23% (14:30) · 7d 41% (Mon 09:00)`: o uso da janela de 5 horas e da semanal, com a hora em que cada uma zera, no fuso do Neovim. O plugin só mostra o que o Claude informa; ele não calcula nada.
+Depois do contexto, na ponta direita da statusline, ficam os limites da conta, no formato `5h 23% (14:30) · 7d 41% (Mon 09:00)`: o uso da janela de 5 horas e da semanal, com a hora em que cada uma zera, no fuso do Neovim. O plugin só mostra o que o Claude informa; ele não calcula nada.
 
 | Quando a janela zera               | Formato           | Exemplo       |
 | ---------------------------------- | ----------------- | ------------- |
@@ -162,7 +185,7 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 })
 ```
 
-- **Janela estreita.** Se o status e o uso não cabem juntos, o uso perde as horas primeiro, depois o `7d`, depois o `5h`. O lado esquerdo nunca é cortado por causa do uso. A conta usa a largura da janela do Claude, também com `laststatus=3`; com o padrão de 0.40, o status inteiro cabe a partir de cerca de 155 colunas de tela.
+- **Janela estreita.** Se o status e o lado direito não cabem juntos, o lado direito encolhe nesta ordem, usando o primeiro passo que cabe: os limites de uso perdem as horas de reset, o contexto fica compacto (`ctx 42%`), sai o `7d`, sai o `5h`, sai o contexto. O item `ctx 200k`, sem porcentagem, já é curto e fica como está até o último passo. O lado esquerdo nunca é cortado por causa do lado direito. A conta usa a largura da janela do Claude, também com `laststatus=3`; com o padrão de 0.40, o status inteiro cabe a partir de cerca de 205 colunas de tela (cerca de 198 com uma janela de 1M); de cerca de 155 a 204, só as horas de reset saem.
 - **Um valor para todas as abas.** O uso é da conta, não da aba: vale o dado mais recente, de qualquer aba, e ele fica só em memória. Valores fora do intervalo (porcentagem acima de 1000, hora de reset fora de uma faixa plausível) são ignorados; `spend_limit` não aparece.
 - **Quem recebe.** O Claude só informa os limites a assinantes do claude.ai (Pro, Max e Ultra), e só depois do primeiro dado da conta na sessão. Sem isso, a ponta direita fica vazia. O `statusLine` dos seus settings continua rodando nas abas do plugin (veja [O `statusLine` do usuário](#o-statusline-do-usuário)); o uso de 5 horas e semanal vem do plugin.
 
@@ -334,6 +357,7 @@ Os textos saem em inglês, como mensagens do plugin.
 - O modo vem da linha de modo do rodapé da TUI. Um rótulo que o plugin não conhece aparece como veio. Se uma versão do Claude mudar o formato do rodapé, o status mantém o último modo e a guarda recusa as teclas (`finish the open prompt in Claude first`) até o plugin ser atualizado. Com o modo vim do prompt, o plugin só conhece o modo NORMAL pelo último dado da statusline: uma troca para NORMAL menos de 300 ms antes de uma tecla pode não ser vista pelo status, mas `select-effort` e `select-model` também exigem o marcador `-- INSERT --` na tela, então recusam nesse instante (o lado seguro).
 - O Ctrl-Y devolve a linha apagada só se nada mais foi apagado depois dela.
 - A guarda não elimina a corrida: a TUI pode abrir um diálogo entre o último desenho e a chegada das teclas, e então elas caem no diálogo. A janela é de um redraw.
+- O contexto só muda quando o Claude roda a statusline (mensagem nova, fim de um `/compact`, troca de modo ou de modelo): ele fica parado durante uma tool longa e, depois de um `/clear`, até o próximo evento. Depois de um `/compact`, pode aparecer só o tamanho da janela (`ctx 200k`) até a próxima resposta. Abas sem a statusline do plugin (`disableAllHooks`, `--safe-mode`) não mostram contexto.
 - O uso só muda quando uma aba do plugin recebe dados da conta, então o gasto feito fora do Claudinho aparece atrasado. Com contas diferentes em abas diferentes (`/login` numa delas), vale a última que chegou e os números alternam. O `spend_limit` de um gateway não aparece.
 - O `select-model` depende de o seletor do `vim.ui.select` chamar `on_choice(nil)` ao cancelar (o padrão, telescope, fzf-lua, snacks, mini.pick e dressing chamam). Um seletor que não chame deixa a escolha de modelo travada até reiniciar o Neovim.
 - Com a statusline do plugin, a TUI do Claude esconde dicas do rodapé, como `esc to interrupt`.

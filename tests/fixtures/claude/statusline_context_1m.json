@@ -1,0 +1,12 @@
+{
+  "session_id": "123e4567-e89b-12d3-a456-426614174003",
+  "model": { "id": "claude-opus-5-5", "display_name": "Opus 5.5" },
+  "effort": { "level": "high" },
+  "context_window": {
+    "total_input_tokens": 612000,
+    "total_output_tokens": 3400,
+    "context_window_size": 1000000,
+    "used_percentage": 61.2,
+    "remaining_percentage": 38.8
+  }
+}

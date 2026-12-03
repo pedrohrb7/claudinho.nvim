@@ -1,0 +1,13 @@
+{
+  "session_id": "123e4567-e89b-12d3-a456-426614174004",
+  "model": { "id": "claude-haiku-4-5", "display_name": "Haiku 4.5" },
+  "effort": { "level": "high" },
+  "context_window": {
+    "total_input_tokens": 0,
+    "total_output_tokens": 0,
+    "context_window_size": 200000,
+    "current_usage": null,
+    "used_percentage": null,
+    "remaining_percentage": null
+  }
+}

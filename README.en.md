@@ -119,7 +119,7 @@ The winbar of the window is the tab bar, in every layout: `<n> <title>` for each
 - `[exited]`: the process of the tab ended. The tab stays in the bar with its final output visible, and no tab closes by itself. Use `:Claudinho tab-restart <n>` to reopen it or `:Claudinho tab-close <n>` to remove it.
 - Highlight groups (they only set defaults, so you can override them): `ClaudinhoTabActive` (links to `TabLineSel`), `ClaudinhoTab` (`TabLine`), `ClaudinhoTabMark` (`WarningMsg`), `ClaudinhoTabExited` (`Comment`), `ClaudinhoTabNew` (`TabLine`) and `ClaudinhoTabFill` (`TabLineFill`).
 
-The statusline of the window shows the status of the active tab, drawn by Neovim: the model with its version, the effort and the mode, separated by `·` (for example `Opus 5.5 · high · plan`), and, at the right end, the usage limits of the account (see [Usage limits](#usage-limits)). An item with no data is left out; with no data at all, the statusline is empty. The Claude TUI does not repeat the status. The three items on the left react to clicks (see [Clicks](#clicks-on-the-statusline)).
+The statusline of the window shows the status of the active tab, drawn by Neovim: the model with its version, the effort and the mode, separated by `·` (for example `Opus 5.5 · high · plan`), and, at the right end, the context of the active tab (see [Context](#context)) and the usage limits of the account (see [Usage limits](#usage-limits)). An item with no data is left out; with no data at all, the statusline is empty. The Claude TUI does not repeat the status. The three items on the left react to clicks (see [Clicks](#clicks-on-the-statusline)).
 
 | Item   | Where it comes from                                                                                                                                                                                                                                                                                                                                |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -129,7 +129,7 @@ The statusline of the window shows the status of the active tab, drawn by Neovim
 
 ### Clicks on the statusline
 
-The left button on the three items on the left acts on the active tab; the right and middle buttons do nothing, and the usage items are not clickable. Since the statusline shows only when `laststatus` displays it, clicks work only then. With `laststatus=3` and the focus in the Claude window, the status occupies only the columns of that window: model, effort and mode at its left edge, the usage at its right edge, and the rest of the global line blank. A click on the blank part does nothing (and takes terminal mode away, as any click outside a region).
+The left button on the three items on the left acts on the active tab; the right and middle buttons do nothing, and the context and usage items are not clickable. Since the statusline shows only when `laststatus` displays it, clicks work only then. With `laststatus=3` and the focus in the Claude window, the status occupies only the columns of that window: model, effort and mode at its left edge, the usage at its right edge, and the rest of the global line blank. A click on the blank part does nothing (and takes terminal mode away, as any click outside a region).
 
 | Item   | What the click does                                                                                                 |
 | ------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -139,9 +139,32 @@ The left button on the three items on the left acts on the active tab; the right
 
 A click takes Neovim out of terminal mode. The plugin gives the mode back after the action: always on the mode click, and on the other two when the action opened no choice and sent no `/effort` (for example, when the guard refused). All three clicks go through the [guard](#the-key-guard) and show the same replies as the subcommands.
 
+### Context
+
+Before the usage limits, the right end shows the context of the active tab, in the format `ctx 84k/200k (42%)`: the tokens used, the size of the context window and the percentage used. The plugin only shows what Claude reports; it computes and checks nothing. The numbers come from the JSON of Claude's statusline:
+
+| Part       | JSON field                                                                 |
+| ---------- | -------------------------------------------------------------------------- |
+| Used       | `context_window.total_input_tokens`                                        |
+| Maximum    | `context_window.context_window_size`                                       |
+| Percentage | `context_window.used_percentage`, rounded to the nearest integer (half up) |
+
+Used and maximum are abbreviated, always with a dot as the decimal separator, whatever the locale:
+
+| Tokens           | Format                                     | Examples                                                            |
+| ---------------- | ------------------------------------------ | ------------------------------------------------------------------- |
+| Less than 1,000  | The whole number                           | `0`, `532`, `999`                                                   |
+| 1,000 to 999,499 | Thousands rounded to an integer and `k`    | `1000` becomes `1k`, `84500` becomes `85k`, `200000` becomes `200k` |
+| 999,500 or more  | Millions with one decimal and `M`, no `.0` | `1000000` becomes `1M`, `1050000` becomes `1.1M`                    |
+
+- **Before the first answer.** Claude does not report the percentage yet, so the item shows only the window size: `ctx 1M` or `ctx 200k`. The same holds right after a `/compact`, until the next answer. Once the percentage arrives, the format is always the full one, including `ctx 0/200k (0%)`. With Claude Code 2.1.335, the Opus, Sonnet and Haiku 5.5 tabs start with a 1M window, so a new tab shows `ctx 1M`; `claude-sonnet-4-5` and `claude-haiku-4-5` report 200k (`:Claudinho new --model claude-haiku-4-5`).
+- **Per tab.** The context belongs to the session, not to the account: each tab keeps its own, and switching tabs switches the item. The usage limits are still one value for all tabs. An exited or restarted tab keeps its last context until the first data of the new process; a new tab starts without the item. The value stays in memory only.
+- **Colors.** The same groups and thresholds as the [usage limits](#usage-limits): from `80%` on, `ClaudinhoUsageWarn`; from `95%` on, `ClaudinhoUsageError`, on the rounded percentage and on the whole item (not the separator). Overriding the groups also changes the color of the context. Without a percentage (`ctx 200k`), the item uses the normal color.
+- **Not clickable.** The context item does not react to clicks.
+
 ### Usage limits
 
-The right end of the statusline shows the limits of the account, in the format `5h 23% (14:30) · 7d 41% (Mon 09:00)`: the usage of the 5 hour and the weekly window, with the time each one resets, in Neovim's time zone. The plugin only shows what Claude reports; it computes nothing.
+After the context, the right end of the statusline shows the limits of the account, in the format `5h 23% (14:30) · 7d 41% (Mon 09:00)`: the usage of the 5 hour and the weekly window, with the time each one resets, in Neovim's time zone. The plugin only shows what Claude reports; it computes nothing.
 
 | When the window resets          | Format            | Example       |
 | ------------------------------- | ----------------- | ------------- |
@@ -162,7 +185,7 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 })
 ```
 
-- **Narrow window.** When the status and the usage do not fit together, the usage drops the times first, then `7d`, then `5h`. The left side is never cut because of the usage. The count uses the width of the Claude window, also with `laststatus=3`; at the 0.40 default, the full status fits from about 155 screen columns.
+- **Narrow window.** When the status and the right side do not fit together, the right side shrinks in this order, using the first step that fits: the usage limits lose the reset times, the context goes compact (`ctx 42%`), `7d` goes, `5h` goes, the context goes. The `ctx 200k` item, with no percentage, is already short and stays as it is until the last step. The left side is never cut because of the right side. The count uses the width of the Claude window, also with `laststatus=3`; at the 0.40 default, the full status fits from about 205 screen columns (about 198 with a 1M window); from about 155 to 204, only the reset times drop.
 - **One value for all tabs.** Usage belongs to the account, not to the tab: the most recent data, from any tab, wins, and it stays in memory only. Out-of-range values (a percentage above 1000, a reset time outside a plausible range) are ignored; `spend_limit` is not shown.
 - **Who gets it.** Claude reports the limits only to claude.ai subscribers (Pro, Max and Ultra), and only after the first account data of the session. Without it, the right end stays empty. The `statusLine` of your settings keeps running in the plugin's tabs (see [Your own `statusLine`](#your-own-statusline)); the 5 hour and weekly usage comes from the plugin.
 
@@ -334,6 +357,7 @@ The texts are in English, as plugin messages.
 - The mode comes from the mode line of the TUI footer. A label the plugin does not know shows as it came. If a Claude version changes the footer format, the status keeps the last mode and the guard refuses the keys (`finish the open prompt in Claude first`) until the plugin is updated. With the prompt vim mode on, the plugin knows NORMAL only from the last statusline data: a switch to NORMAL less than 300 ms before a key may go unseen by the status, but `select-effort` and `select-model` also need the `-- INSERT --` marker on the screen, so they refuse then (the safe side).
 - Ctrl-Y gives the cleared line back only if nothing else was deleted after it.
 - The guard does not remove the race: the TUI may open a dialog between its last draw and the arrival of the keys, and then they land on the dialog. The window is one redraw.
+- The context only changes when Claude runs the statusline (a new message, the end of a `/compact`, a change of mode or model): it stays still during a long tool and, after a `/clear`, until the next event. After a `/compact`, only the window size (`ctx 200k`) may show until the next answer. Tabs without the plugin's statusline (`disableAllHooks`, `--safe-mode`) show no context.
 - Usage changes only when a plugin tab receives account data, so usage spent outside Claudinho shows late. With different accounts in different tabs (`/login` in one), the last one to arrive wins and the numbers alternate. A gateway's `spend_limit` is not shown.
 - `select-model` relies on the `vim.ui.select` picker calling `on_choice(nil)` on cancel (the default, telescope, fzf-lua, snacks, mini.pick and dressing do). A picker that does not leaves the model choice locked until Neovim restarts.
 - With the plugin statusline, the Claude TUI hides footer hints such as `esc to interrupt`.

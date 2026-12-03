@@ -927,6 +927,90 @@ describe("session", function()
       assert.equals(0, #state.usage_updates)
     end)
 
+    describe("context", function()
+      local ctx = { tokens = 84000, size = 200000, percent = 42 }
+
+      before_each(function()
+        state.screen = { prompt = "empty", mode = "default", mode_line = true }
+        session.data.mode = "default"
+      end)
+
+      it("stores the context and tells the registry, once for the same value", function()
+        decoded =
+          { context_window = { total_input_tokens = 84000, context_window_size = 200000, used_percentage = 42 } }
+        post()
+        assert.same(ctx, session.data.context)
+        assert.equals(1, change_count())
+        post()
+        assert.same(ctx, session.data.context)
+        assert.equals(1, change_count())
+      end)
+
+      it("keeps the value on a POST without a usable context_window", function()
+        session.data.context = ctx
+        for _, bad in ipairs({ vim.NIL, {}, "x" }) do
+          decoded = { context_window = bad }
+          post()
+        end
+        decoded = {}
+        post()
+        assert.same(ctx, session.data.context)
+        assert.equals(0, change_count())
+      end)
+
+      it("replaces the whole value, a missing percent included", function()
+        decoded = { context_window = { total_input_tokens = 1000, context_window_size = 200000 } }
+        post()
+        assert.same({ tokens = 1000, size = 200000 }, session.data.context)
+        decoded = { context_window = { total_input_tokens = 2000, context_window_size = 200000, used_percentage = 1 } }
+        post()
+        assert.same({ tokens = 2000, size = 200000, percent = 1 }, session.data.context)
+        decoded = { context_window = { total_input_tokens = 2000, context_window_size = 200000 } }
+        post()
+        assert.same({ tokens = 2000, size = 200000 }, session.data.context)
+        assert.equals(3, change_count())
+      end)
+
+      it("leaves the context alone on a hook POST", function()
+        session.data.context = ctx
+        decoded = { context_window = { total_input_tokens = 1, context_window_size = 2 } }
+        post("hook")
+        assert.same(ctx, session.data.context)
+      end)
+
+      it("merges model and usage as before", function()
+        decoded = {
+          model = { display_name = "Opus 4.7" },
+          context_window = { total_input_tokens = 84000, context_window_size = 200000, used_percentage = 42 },
+          rate_limits = { five_hour = { used_percentage = 1 } },
+        }
+        post()
+        assert.is_truthy(session.data.model)
+        assert.same(ctx, session.data.context)
+        assert.equals(1, #state.usage_updates)
+      end)
+
+      it("ignores a POST of a closing session", function()
+        session.closing = true
+        decoded = { context_window = { total_input_tokens = 1, context_window_size = 2 } }
+        post()
+        assert.is_nil(session.data.context)
+      end)
+
+      it("keeps the context through the end of the process and a restart until the next POST", function()
+        decoded =
+          { context_window = { total_input_tokens = 84000, context_window_size = 200000, used_percentage = 42 } }
+        post()
+        state.jobstart_calls[1].opts.on_exit(77, 0)
+        assert.same(ctx, session.data.context)
+        assert.is_true((session_module.restart(session)))
+        assert.same(ctx, session.data.context)
+        decoded = { context_window = { total_input_tokens = 5, context_window_size = 200000, used_percentage = 0 } }
+        post()
+        assert.same({ tokens = 5, size = 200000, percent = 0 }, session.data.context)
+      end)
+    end)
+
     it("logs only the prompt kind and the mode code of a screen reading, never text from the screen", function()
       local logger = require("claudinho.logger")
       local seen, others = {}, 0

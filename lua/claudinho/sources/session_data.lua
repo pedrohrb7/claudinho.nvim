@@ -1,7 +1,8 @@
 ---@brief [[
 --- Reads the JSON that Claude Code sends to the status line command and to the hooks, and keeps only what the plugin
---- shows: the session id, the model, the effort, the usage limits, the vim mode and the permission mode. A field that is
---- missing, has the wrong type or is new never raises an error; what is missing is simply left out.
+--- shows: the session id, the model, the effort, the usage limits, the context window, the vim mode and the permission
+--- mode. A field that is missing, has the wrong type or is new never raises an error; what is missing is simply left
+--- out.
 ---@brief ]]
 ---@module 'claudinho.sources.session_data'
 local M = {}
@@ -11,6 +12,7 @@ local M = {}
 ---@field model string|nil Label such as "Opus 5.5"
 ---@field effort string|nil
 ---@field rate_limits ClaudinhoRateLimits|nil Nil when the JSON has no usable `rate_limits` object
+---@field context ClaudinhoContext|nil Nil when the JSON has no usable `context_window` object
 ---@field vim_mode string|nil Raw `vim.mode` ("INSERT", "NORMAL"), when Claude Code runs in vim editor mode
 
 ---@class ClaudinhoHookData
@@ -167,6 +169,39 @@ function M.rate_limits(t)
   return { five_hour = usage_window(t.five_hour), seven_day = usage_window(t.seven_day) }
 end
 
+---Largest `total_input_tokens` and `context_window_size` kept (a plausibility limit); a larger one is dropped.
+M.MAX_TOKENS = 1e9
+
+---Context window of the `context_window` field. Nil means absent (not a JSON object, or an array), so the caller keeps
+---its previous value; a table means "this is the context now", each field nil when it is not valid.
+---@param t any
+---@return ClaudinhoContext|nil
+function M.context_window(t)
+  if type(t) ~= "table" or t[1] ~= nil then
+    return nil
+  end
+  if next(t) == nil and not is_empty_dict(t) then
+    return nil
+  end
+  local tokens, size, percent = t.total_input_tokens, t.context_window_size, t.used_percentage
+  return {
+    tokens = finite(tokens) and tokens >= 0 and tokens <= M.MAX_TOKENS and tokens or nil,
+    size = finite(size) and size > 0 and size <= M.MAX_TOKENS and size or nil,
+    percent = finite(percent) and percent >= 0 and percent <= MAX_USED and percent or nil,
+  }
+end
+
+---True when two contexts are the same value (nil-safe).
+---@param a ClaudinhoContext|nil
+---@param b ClaudinhoContext|nil
+---@return boolean
+function M.same_context(a, b)
+  if a == nil or b == nil then
+    return a == b
+  end
+  return a.tokens == b.tokens and a.size == b.size and a.percent == b.percent
+end
+
 ---Data of one status line JSON.
 ---@param t table|nil
 ---@return ClaudinhoStatuslineData data
@@ -178,6 +213,7 @@ function M.from_statusline(t)
     model = M.model_label(t.model),
     effort = str(effort),
     rate_limits = M.rate_limits(t.rate_limits),
+    context = M.context_window(t.context_window),
     vim_mode = str(type(t.vim) == "table" and t.vim.mode or nil),
   }
 end

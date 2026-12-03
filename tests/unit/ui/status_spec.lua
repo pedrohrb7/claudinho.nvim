@@ -168,6 +168,94 @@ describe("ui.status", function()
     end)
   end)
 
+  describe("format_tokens", function()
+    it("abbreviates with k and M, rounding half up", function()
+      local cases = {
+        [0] = "0",
+        [532] = "532",
+        [999] = "999",
+        [1000] = "1k",
+        [84499] = "84k",
+        [84500] = "85k",
+        [200000] = "200k",
+        [999499] = "999k",
+        [999500] = "1M",
+        [1000000] = "1M",
+        [1049999] = "1M",
+        [1050000] = "1.1M",
+        [1200000] = "1.2M",
+        [12345678] = "12.3M",
+        [1e9] = "1000M",
+      }
+      for n, text in pairs(cases) do
+        assert.equals(text, status.format_tokens(n), tostring(n))
+      end
+    end)
+
+    it("rounds a decimal to the nearest integer first", function()
+      assert.equals("999", status.format_tokens(999.4))
+      assert.equals("1k", status.format_tokens(999.5))
+    end)
+
+    it("never uses a comma, whatever the locale", function()
+      for _, locale in ipairs({ "pt_BR.UTF-8", "de_DE.UTF-8", "en_US.utf8" }) do
+        os.setlocale(locale, "numeric")
+        assert.is_nil(status.format_tokens(1050000):find(",", 1, true))
+        assert.is_nil(status.format_tokens(12345678):find(",", 1, true))
+      end
+      os.setlocale("C", "numeric")
+    end)
+  end)
+
+  describe("context_item", function()
+    local full = { tokens = 84000, size = 200000, percent = 42 }
+
+    it("shows tokens, size and percentage, or only the percentage when compact", function()
+      assert.same({ text = "ctx 84k/200k (42%)" }, status.context_item(full, false))
+      assert.same({ text = "ctx 42%" }, status.context_item(full, true))
+    end)
+
+    it("shows only the size without a percentage, also when compact", function()
+      for _, ctx in ipairs({ { size = 200000 }, { tokens = 0, size = 200000 }, { tokens = 5, size = 1000000 } }) do
+        local want = ctx.size == 200000 and "ctx 200k" or "ctx 1M"
+        assert.same({ text = want }, status.context_item(ctx, false))
+        assert.same({ text = want }, status.context_item(ctx, true))
+        assert.is_nil(status.context_item(ctx, false).level)
+      end
+    end)
+
+    it("shows only the percentage without a token count or without a size", function()
+      assert.same({ text = "ctx 42%" }, status.context_item({ size = 200000, percent = 42 }, false))
+      assert.same({ text = "ctx 42%" }, status.context_item({ tokens = 84000, percent = 42 }, false))
+      assert.same({ text = "ctx 42%" }, status.context_item({ percent = 42 }, true))
+    end)
+
+    it("is nil without a size and a percentage", function()
+      assert.is_nil(status.context_item(nil, false))
+      assert.is_nil(status.context_item({}, false))
+      assert.is_nil(status.context_item({ tokens = 84000 }, true))
+    end)
+
+    it("rounds the percentage half up and colors it by level", function()
+      local function item(percent)
+        return status.context_item({ tokens = 1, size = 2, percent = percent }, true)
+      end
+      assert.same({ text = "ctx 42%" }, item(41.5))
+      assert.same({ text = "ctx 79%" }, item(79.4))
+      assert.equals("ClaudinhoUsageWarn", item(79.5).level)
+      assert.equals("ClaudinhoUsageWarn", item(80).level)
+      assert.equals("ClaudinhoUsageWarn", item(94).level)
+      assert.equals("ClaudinhoUsageError", item(94.5).level)
+      assert.equals("ClaudinhoUsageError", item(95).level)
+      assert.equals("ClaudinhoUsageError", item(100).level)
+    end)
+
+    it("shows a value above 100 as it came", function()
+      local item = status.context_item({ tokens = 210000, size = 200000, percent = 105 }, false)
+      assert.same({ text = "ctx 210k/200k (105%)", level = "ClaudinhoUsageError" }, item)
+    end)
+  end)
+
   describe("layout", function()
     local usage = {
       five_hour = { used = 23, resets_at = 1000 },
@@ -185,37 +273,121 @@ describe("ui.status", function()
     local now = 1000 - 60
 
     it("keeps both items with the times when they fit", function()
-      local out = texts(status.layout(0, usage, 200, now))
+      local out = texts(status.layout(0, nil, usage, 200, now))
       assert.equals(2, #out)
       assert.truthy(out[1]:match("^5h 23%% %(%d%d:%d%d%)$"))
       assert.truthy(out[2]:match("^7d 41%% %(%d%d:%d%d%)$"))
     end)
 
     it("drops the times, then the 7d, then everything", function()
-      assert.same({ "5h 23%", "7d 41%" }, texts(status.layout(0, usage, 14 + 3 + 6, now)))
-      assert.same({ "5h 23%" }, texts(status.layout(0, usage, 12, now)))
-      assert.same({ "5h 23%" }, texts(status.layout(0, usage, 6, now)))
-      assert.same({}, texts(status.layout(0, usage, 5, now)))
+      assert.same({ "5h 23%", "7d 41%" }, texts(status.layout(0, nil, usage, 14 + 3 + 6, now)))
+      assert.same({ "5h 23%" }, texts(status.layout(0, nil, usage, 12, now)))
+      assert.same({ "5h 23%" }, texts(status.layout(0, nil, usage, 6, now)))
+      assert.same({}, texts(status.layout(0, nil, usage, 5, now)))
     end)
 
     it("fits exactly at the border with the minimum gap", function()
       -- "5h 23%" is 6 cells; left 10 + gap 2 + 6 = 18
-      assert.same({ "5h 23%" }, texts(status.layout(10, usage, 18, now)))
-      assert.same({}, texts(status.layout(10, usage, 17, now)))
+      assert.same({ "5h 23%" }, texts(status.layout(10, nil, usage, 18, now)))
+      assert.same({}, texts(status.layout(10, nil, usage, 17, now)))
     end)
 
     it("never gives the left side up for the usage", function()
-      assert.same({}, texts(status.layout(50, usage, 40, now)))
+      assert.same({}, texts(status.layout(50, nil, usage, 40, now)))
     end)
 
     it("keeps the single present item when only the 7d came", function()
       local only = { seven_day = { used = 41 } }
-      assert.same({ "7d 41%" }, texts(status.layout(0, only, 10, now)))
+      assert.same({ "7d 41%" }, texts(status.layout(0, nil, only, 10, now)))
     end)
 
     it("is empty without usage", function()
-      assert.same({}, status.layout(0, nil, 200, now))
-      assert.same({}, status.layout(0, {}, 200, now))
+      assert.same({}, status.layout(0, nil, nil, 200, now))
+      assert.same({}, status.layout(0, nil, {}, 200, now))
+    end)
+
+    describe("with a context", function()
+      local ctx = { tokens = 84000, size = 200000, percent = 42 }
+      local base = os.time({ year = 2026, month = 11, day = 20, hour = 9, min = 0 })
+      local timed = {
+        five_hour = { used = 23, resets_at = os.time({ year = 2026, month = 11, day = 20, hour = 14, min = 30 }) },
+        seven_day = { used = 41, resets_at = os.time({ year = 2026, month = 11, day = 23, hour = 9, min = 0 }) },
+      }
+      local function step(width, context, u)
+        return texts(status.layout(24, context, u or timed, width, base))
+      end
+
+      it("cuts in six steps at the measured widths", function()
+        local steps = {
+          [82] = 1,
+          [81] = 2,
+          [62] = 2,
+          [61] = 3,
+          [51] = 3,
+          [50] = 4,
+          [42] = 4,
+          [41] = 5,
+          [33] = 5,
+          [32] = 6,
+        }
+        local shapes = {
+          function(out)
+            assert.equals(3, #out)
+            assert.truthy(out[1] == "ctx 84k/200k (42%)")
+            assert.truthy(out[2]:match("^5h 23%% %(14:30%)$"))
+            assert.truthy(out[3]:match("^7d 41%% %(%a%a%a 09:00%)$"))
+          end,
+          function(out)
+            assert.same({ "ctx 84k/200k (42%)", "5h 23%", "7d 41%" }, out)
+          end,
+          function(out)
+            assert.same({ "ctx 42%", "5h 23%", "7d 41%" }, out)
+          end,
+          function(out)
+            assert.same({ "ctx 42%", "5h 23%" }, out)
+          end,
+          function(out)
+            assert.same({ "ctx 42%" }, out)
+          end,
+          function(out)
+            assert.same({}, out)
+          end,
+        }
+        for width, n in pairs(steps) do
+          shapes[n](step(width, ctx))
+        end
+      end)
+
+      it("starts at the usage steps of today without a context", function()
+        assert.equals(2, #step(61, nil))
+        assert.same({ "5h 23%", "7d 41%" }, step(60, nil))
+        assert.same({ "5h 23%" }, step(40, nil))
+        assert.same({}, step(31, nil))
+      end)
+
+      it("shows the full context, the compact one, then nothing without usage", function()
+        assert.same({ "ctx 84k/200k (42%)" }, step(24 + 2 + 18, ctx, {}))
+        assert.same({ "ctx 42%" }, step(24 + 2 + 17, ctx, {}))
+        assert.same({ "ctx 42%" }, step(24 + 2 + 7, ctx, {}))
+        assert.same({}, step(24 + 2 + 6, ctx, {}))
+      end)
+
+      it("keeps ctx 200k in steps 3 to 5 and drops it in step 6", function()
+        local only_size = { tokens = 0, size = 200000 }
+        assert.same({ "ctx 200k", "5h 23%", "7d 41%" }, step(52, only_size))
+        assert.same({ "ctx 200k", "5h 23%" }, step(43, only_size))
+        assert.same({ "ctx 200k" }, step(34, only_size))
+        assert.same({}, step(33, only_size))
+      end)
+
+      it("keeps the first present usage item in step 4", function()
+        local only_7d = { seven_day = timed.seven_day }
+        assert.same({ "ctx 42%", "7d 41%" }, step(24 + 2 + 16, ctx, only_7d))
+      end)
+
+      it("is empty without a context and without usage", function()
+        assert.same({}, step(200, nil, {}))
+      end)
     end)
   end)
 
@@ -271,6 +443,51 @@ describe("ui.status", function()
       local c = "v:lua." .. status.CLICK_FUNC
       local out = status.build({ model = "Opus 5.5" }, { five_hour = { used = 23 } }, 10, now)
       assert.equals("%1@" .. c .. "@Opus 5.5%X", out)
+    end)
+
+    describe("with a context", function()
+      local ctx = { tokens = 84000, size = 200000, percent = 42 }
+      local usage = { five_hour = { used = 23 }, seven_day = { used = 41 } }
+
+      it("puts ctx before 5h with the separator", function()
+        assert.equals(
+          "%=ctx 84k/200k (42%%) \xC2\xB7 5h 23%% \xC2\xB7 7d 41%%",
+          status.build({ context = ctx }, usage, 200, now)
+        )
+      end)
+
+      it("starts the right side at 5h without a context", function()
+        assert.equals("%=5h 23%% \xC2\xB7 7d 41%%", status.build({}, usage, 200, now))
+      end)
+
+      it("shows only the context", function()
+        assert.equals("%=ctx 84k/200k (42%%)", status.build({ context = ctx }, nil, 200, now))
+      end)
+
+      it("colors the whole item, the separator outside the group", function()
+        local hot = { tokens = 168000, size = 200000, percent = 84 }
+        assert.equals(
+          "%=%$ClaudinhoUsageWarn$ctx 168k/200k (84%%)%* \xC2\xB7 5h 23%%",
+          status.build({ context = hot }, { five_hour = { used = 23 } }, 200, now)
+        )
+      end)
+
+      it("has no click region on the right side", function()
+        local out = status.build({ model = "Opus", context = ctx }, usage, 200, now)
+        assert.is_nil(out:match("%%=.*%%%d@"))
+      end)
+
+      it("chooses the step by the width of the band and ends at its right edge", function()
+        local out = status.build({ context = ctx }, usage, nil, now, { pad = 10, width = 40, columns = 100 })
+        assert.truthy(out:find("ctx 84k/200k (42%%) \xC2\xB7 5h 23%% \xC2\xB7 7d 41%%", 1, true))
+        assert.truthy(out:find("7d 41%%%% +$"))
+        local narrow = status.build({ context = ctx }, usage, nil, now, { pad = 0, width = 25, columns = 100 })
+        assert.truthy(narrow:find("ctx 42%% \xC2\xB7 5h 23%% \xC2\xB7 7d 41%%", 1, true))
+      end)
+
+      it("is empty without a left side, a context and usage", function()
+        assert.equals("", status.build({ context = nil }, nil, 200, now))
+      end)
     end)
 
     describe("with a band", function()

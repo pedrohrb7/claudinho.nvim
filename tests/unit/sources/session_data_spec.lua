@@ -267,6 +267,138 @@ describe("sources.session_data", function()
     end)
   end)
 
+  describe("context_window()", function()
+    local EMPTY_MT = {}
+    local original_empty_dict
+
+    before_each(function()
+      original_empty_dict = vim.empty_dict
+      vim.empty_dict = function()
+        return setmetatable({}, EMPTY_MT)
+      end
+    end)
+
+    after_each(function()
+      vim.empty_dict = original_empty_dict
+    end)
+
+    local function ctx(fields)
+      return session_data.context_window(fields)
+    end
+
+    it("reads the fixtures", function()
+      assert.same({ tokens = 0, size = 1000000 }, statusline("statusline_context_start").context)
+      assert.same({ tokens = 84000, size = 200000, percent = 42 }, statusline("statusline_context_200k").context)
+      assert.same({ tokens = 612000, size = 1000000, percent = 61.2 }, statusline("statusline_context_1m").context)
+      assert.same({ tokens = 0, size = 200000 }, statusline("statusline_context_compact").context)
+    end)
+
+    it("reads the empty-object fixture as nil when the decoder leaves no mark, and as {} when it does", function()
+      assert.is_nil(statusline("statusline_context_empty").context)
+      assert.same({}, session_data.from_statusline({ context_window = vim.empty_dict() }).context)
+    end)
+
+    it("reads the null fixture as absent", function()
+      assert.is_nil(statusline("statusline_context_null").context)
+      assert.is_nil(session_data.from_statusline({ context_window = vim.NIL }).context)
+    end)
+
+    it("gives nil for what is not an object", function()
+      for _, v in ipairs({ vim.NIL, "x", 5, true, { 1, 2 }, {} }) do
+        assert.is_nil(ctx(v))
+      end
+      assert.is_nil(ctx(nil))
+    end)
+
+    it("drops only the invalid field", function()
+      for _, bad in ipairs({ 0 / 0, math.huge, -math.huge, -1, "1", true, {} }) do
+        assert.is_nil(ctx({ total_input_tokens = bad, context_window_size = 200000, used_percentage = 42 }).tokens)
+        assert.is_nil(ctx({ total_input_tokens = 5, context_window_size = bad, used_percentage = 42 }).size)
+        assert.is_nil(ctx({ total_input_tokens = 5, context_window_size = 200000, used_percentage = bad }).percent)
+      end
+      assert.same(
+        { size = 200000, percent = 42 },
+        ctx({ total_input_tokens = "84000", context_window_size = 200000, used_percentage = 42 })
+      )
+    end)
+
+    it("handles the wrong-types fixture", function()
+      local d = statusline("statusline_context_wrong_types")
+      assert.same({}, d.context)
+      assert.equals("Opus 5.5", d.model)
+      assert.equals("high", d.effort)
+    end)
+
+    it("applies the limits", function()
+      local c = ctx({ total_input_tokens = 0, context_window_size = 0, used_percentage = 0 })
+      assert.equals(0, c.tokens)
+      assert.is_nil(c.size)
+      assert.equals(0, c.percent)
+      assert.equals(1000, ctx({ used_percentage = 1000 }).percent)
+      assert.is_nil(ctx({ used_percentage = 1000.5 }).percent)
+      assert.equals(1e9, ctx({ total_input_tokens = 1e9, context_window_size = 1e9 }).tokens)
+      assert.equals(1e9, ctx({ total_input_tokens = 1e9, context_window_size = 1e9 }).size)
+      assert.is_nil(ctx({ total_input_tokens = 1e9 + 1 }).tokens)
+      assert.is_nil(ctx({ context_window_size = 1e9 + 1 }).size)
+    end)
+
+    it("keeps decimals as they came", function()
+      local c = ctx({ total_input_tokens = 84500.5, used_percentage = 61.2 })
+      assert.equals(84500.5, c.tokens)
+      assert.equals(61.2, c.percent)
+    end)
+
+    it("reads no other field", function()
+      local c = ctx({
+        total_input_tokens = 1,
+        total_output_tokens = 2,
+        context_window_size = 3,
+        used_percentage = 4,
+        remaining_percentage = 96,
+        current_usage = { input_tokens = 1 },
+        exceeds_200k_tokens = true,
+      })
+      assert.same({ tokens = 1, size = 3, percent = 4 }, c)
+    end)
+
+    it("is nil in from_statusline without the field, and does not change the rest when invalid", function()
+      assert.is_nil(session_data.from_statusline({}).context)
+      local valid = statusline("statusline_rate_limits_both")
+      local t = session_data.decode(fixture("statusline_rate_limits_both"))
+      t.context_window = { total_input_tokens = "x" }
+      local d = session_data.from_statusline(t)
+      assert.same({}, d.context)
+      assert.equals(valid.session_id, d.session_id)
+      assert.equals(valid.model, d.model)
+      assert.equals(valid.effort, d.effort)
+      assert.same(valid.rate_limits, d.rate_limits)
+      assert.equals(valid.vim_mode, d.vim_mode)
+    end)
+  end)
+
+  describe("same_context()", function()
+    local base = { tokens = 1, size = 2, percent = 3 }
+
+    it("compares nil-safe", function()
+      assert.is_true(session_data.same_context(nil, nil))
+      assert.is_false(session_data.same_context(nil, {}))
+      assert.is_false(session_data.same_context({}, nil))
+    end)
+
+    it("is true for equal values", function()
+      assert.is_true(session_data.same_context(base, { tokens = 1, size = 2, percent = 3 }))
+      assert.is_true(session_data.same_context({}, {}))
+    end)
+
+    it("is false when a field differs, including nil against a number", function()
+      assert.is_false(session_data.same_context(base, { tokens = 9, size = 2, percent = 3 }))
+      assert.is_false(session_data.same_context(base, { tokens = 1, size = 9, percent = 3 }))
+      assert.is_false(session_data.same_context(base, { tokens = 1, size = 2, percent = 9 }))
+      assert.is_false(session_data.same_context(base, { tokens = 1, size = 2 }))
+      assert.is_false(session_data.same_context({ tokens = 1, size = 2 }, base))
+    end)
+  end)
+
   describe("vim_mode", function()
     it("reads NORMAL from the fixture", function()
       assert.equals("NORMAL", statusline("statusline_vim_normal").vim_mode)

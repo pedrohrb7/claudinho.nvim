@@ -377,8 +377,9 @@ local function schedule_rereads(session)
 end
 
 ---Merge what a POST brought into `session.data`. A field the POST did not carry keeps its old value (rule 52). A
----status line POST also carries the vim mode and the usage limits, and makes the session read its own screen for the
----permission mode.
+---status line POST also carries the vim mode, the usage limits and the context window: `session.data.context` is
+---replaced whole when the POST carries a usable `context_window`. It also makes the session read its own screen for
+---the permission mode.
 ---@param session ClaudinhoSession
 ---@param kind "statusline"|"hook"
 ---@param body string
@@ -410,6 +411,11 @@ local function apply_post(session, kind, body)
     end
     if fields.rate_limits ~= nil then
       changed = require("claudinho.usage").update(fields.rate_limits) or changed
+    end
+    -- An invalid field in the new POST becomes nil; an absent `context_window` keeps the old value.
+    if fields.context ~= nil and not session_data.same_context(session.data.context, fields.context) then
+      session.data.context = fields.context
+      changed = true
     end
     session.screen_gen = (session.screen_gen or 0) + 1
     local screen_changed

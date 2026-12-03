@@ -269,6 +269,56 @@ describe("status line clicks", function()
       assert.is_false(choice_open())
     end)
 
+    it("ignores a click on the context item on the right, with every button", function()
+      assert(child)
+      local context = { total_input_tokens = 84000, context_window_size = 200000, used_percentage = 42 }
+      assert.equals(204, child:post(1, vim.tbl_extend("force", STATUS, { context_window = context })).status)
+      assert(child:wait("return require('claudinho.sessions').active().data.context ~= nil", 2000))
+      local ok, err = pcall(function()
+        -- A cell inside the item, as the mouse sees it: the status line of the window, at its bottom row.
+        local cell = child:exec([[
+          local win = require("claudinho.ui.window").win()
+          local width = vim.api.nvim_win_get_width(win)
+          vim.g.statusline_winid = win
+          local text = vim.api.nvim_eval_statusline(
+            require("claudinho.ui.status").render(),
+            { winid = win, maxwidth = width }
+          ).str
+          local from = assert(text:find("ctx 84k/200k (42%)", 1, true), text)
+          local pos = vim.api.nvim_win_get_position(win)
+          local row = pos[1] + vim.api.nvim_win_get_height(win)
+          local col = pos[2] + vim.fn.strdisplaywidth(text:sub(1, from - 1)) + 2
+          return { row = row, col = col, char = vim.fn.screenstring(row + 1, col + 1) }
+        ]])
+        assert.is_true(("ctx 84k/200k (42%)"):find(cell.char, 1, true) ~= nil and cell.char ~= " ", vim.inspect(cell))
+        local before = child:state()
+
+        for _, button in ipairs({ "left", "right", "middle" }) do
+          child:click(button, cell.row, cell.col)
+        end
+
+        assert_nothing_sent()
+        assert.same(before, child:state())
+        assert.is_false(choice_open())
+        assert.same({}, child:exec("return _G.replies"))
+      end)
+      -- The tab is shared with the other cases: take the context out again.
+      child:post(1, vim.tbl_extend("force", STATUS, { context_window = vim.empty_dict() }))
+      child:wait(
+        [[
+        local win = require("claudinho.ui.window").win()
+        vim.g.statusline_winid = win
+        local text = vim.api.nvim_eval_statusline(
+          require("claudinho.ui.status").render(),
+          { winid = win, maxwidth = vim.api.nvim_win_get_width(win) }
+        ).str
+        return text:find("ctx", 1, true) == nil
+      ]],
+        2000
+      )
+      assert(ok, err)
+    end)
+
     it("ignores a click on the global status line when the focus is outside the Claude window", function()
       reset(3)
       focus("editor", "n")

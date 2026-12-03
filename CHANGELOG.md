@@ -8,6 +8,14 @@ Claudinho.nvim is a hard fork of [claudecode.nvim](https://github.com/coder/clau
 
 ## [Unreleased]
 
+### Added
+
+- The context window of the active tab, at the right of the Claude window statusline and before the usage limits: `ctx 84k/200k (42%)` (tokens used, window size, percentage), read from the `context_window` of Claude's statusline JSON. It is per tab, abbreviated with `k` and `M` (dot as the decimal separator, whatever the locale), and shows only the window size (`ctx 1M`, `ctx 200k`) before the first answer and after a `/compact`. It uses the `ClaudinhoUsageWarn` and `ClaudinhoUsageError` groups from 80% and 95%, and it is not clickable. No new option.
+
+### Changed
+
+- Narrow window order of the right side: the reset times drop first, then the context goes compact (`ctx 42%`), then `7d` goes, then `5h`, then the context. At the 0.40 default width, the full status now needs about 205 screen columns (it was about 155); from about 155 to 204 columns only the reset times drop.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
